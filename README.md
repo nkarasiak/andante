@@ -18,14 +18,14 @@ It opens on the metronome: the arm reaches a side on each beat. Tap the metronom
 
 | To change | Do this |
 |---|---|
-| Tempo, 30 to 240 | Drag the weight of the metronome (down is faster), tap − or + (hold to go faster), slide the ruler of the score, or tap **Tap tempo** in time |
+| Tempo, 30 to 240 | Drag the weight of the metronome (down is faster; slowly to be precise, quickly to go far), tap − or + (hold to go faster), slide the ruler of the score, or tap **Tap tempo** in time |
 | Tempo name | Tap the Italian name |
 | Beats in the bar, 1 to 8 | Tap the time signature, or the row of beats under the metronome |
 | Accent | On the score, tap a note. Accented beats ring a small bell |
 | Bell of the accents | Tap the bell at the top to mute it, or to bring it back |
 | Silence a beat | Press and hold a note. Tap it to bring it back |
 | Note values | Whole, half, quarter, eighths, triplets or sixteenths |
-| Theme | Tap the sign in the upper left corner: light, dark, then pure black for an OLED screen. Until then it follows the system |
+| Dark mode | Tap the moon or the sun. Until then it follows the system |
 | Metronome or score | Tap the note, or the small metronome, at the top |
 | Focus | Tap the sign in the upper right corner: full screen, with only the metronome, its tempo and its name, and the screen stays on. It starts at once; tap the metronome to stop and start. Tap the sign again, or press Esc, to leave |
 
