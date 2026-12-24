@@ -18,6 +18,7 @@ A metronome drawn as the first line of an engraved 19th century piano score. It 
 | Note values | Whole, half, quarter, eighths, triplets or sixteenths |
 | Dark mode | Tap the moon or the sun. Until then it follows the system |
 | Only the tempo | Tap the sign in the upper right corner: full screen, a large figure, and the screen stays on. Tap the row of beats there to change the bar and the note values. Tap the sign again, or press Esc, to leave |
+| The pendulum | Tap the small metronome at the top. The arm swings from side to side and reaches a side on each beat. Drag the weight up or down to change the tempo. The note brings the large figure |
 
 The screen also stays on while the metronome plays.
 

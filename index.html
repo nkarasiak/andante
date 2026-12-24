@@ -33,6 +33,7 @@ button:disabled{cursor:default}
 #bpm::-moz-range-thumb{width:28px;height:44px;border:0;background:transparent}
 #msg{position:absolute;left:16px;right:16px;bottom:10px;text-align:center;font-size:14px;color:var(--carmine);pointer-events:none}
 #page.focus{min-height:0}
+.swing #tapbig{touch-action:none;cursor:ns-resize}
 .focus :is(#notes,#bpm,#tap,#s0,#s1,#s2,#s3,#s4,#s5){display:none}
 /* The drawer to pick from: the tempo names, or the bar */
 #picker{width:min(100%,440px);max-width:none;max-height:88%;margin:auto auto 0;padding:0;border:1px solid var(--carmine);border-bottom:0;border-radius:22px 22px 0 0;background:var(--leaf);color:var(--ink);overscroll-behavior:contain;-webkit-user-select:none;user-select:none;translate:0 100%;transition:translate .28s cubic-bezier(.2,.8,.2,1),overlay .28s allow-discrete,display .28s allow-discrete}
@@ -64,8 +65,8 @@ button:disabled{cursor:default}
 <body>
 <div id="page">
 <h1>Metronome</h1>
-<canvas id="c0" aria-hidden="true"></canvas><canvas id="c1" style="opacity:0" aria-hidden="true"></canvas><canvas id="c2" aria-hidden="true"></canvas><canvas id="c3" aria-hidden="true"></canvas>
-<button id="theme" aria-label="Dark mode"></button><button id="focus" aria-label="Only the tempo, full screen"></button>
+<canvas id="c0" aria-hidden="true"></canvas><canvas id="c1" style="opacity:0" aria-hidden="true"></canvas><canvas id="c2" aria-hidden="true"></canvas><canvas id="c3" aria-hidden="true"></canvas><canvas id="c4" aria-hidden="true"></canvas>
+<button id="theme" aria-label="Dark mode"></button><button id="focus" aria-label="Only the tempo, full screen"></button><button id="swing" aria-label="Pendulum"></button>
 <button id="name" aria-haspopup="dialog"></button>
 <button id="tapbig" aria-label="Start or stop"></button>
 <button id="sig" aria-haspopup="dialog"></button>
@@ -586,10 +587,61 @@ const SIGNS = {
   moon: 'M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z',
   sun: 'M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 1V3.5M12 20.5V23M1 12H3.5M20.5 12H23M4.2 4.2L6 6M18 18L19.8 19.8M4.2 19.8L6 18M18 6L19.8 4.2',
   open: 'M3 9V3H9ZM15 3H21V9ZM21 15V21H15ZM9 21H3V15Z', close: 'M9 3V9H3ZM21 9H15V3ZM15 21V15H21ZM3 15H9V21Z',
+  swing: 'M8 3H16L20 21H4ZM9.5 5L6.5 19H17.5L14.5 5ZM12 17L19.5 6', figure: 'M5 18.5A4 2.8 -20 1 0 12.5 16A4 2.8 -20 1 0 5 18.5ZM12.6 16V3',
 };
 function sign(c, id, x, y) { // the two small signs in the upper corners
   const p = new Path2D(SIGNS[id]);
   c.save(); c.translate(x - 12, y - 12); c.fillStyle = c.strokeStyle = CARMINE; c.lineWidth = 1.6; c.lineCap = c.lineJoin = 'round'; c.fill(p); c.stroke(p); c.restore();
+}
+
+// ---- The metronome of Maelzel: the case stands still, the arm is drawn upright on a sheet of its own and turned about its pivot ----
+const reach = v => .92 - .72 * along(v); // where the weight sits on the arm: high is slow, low is fast
+function metronome(c, d) {
+  const { x, top, foot, py, L, A, wt, wb } = G.arm, side = y => wt + (wb - wt) * (y - top) / (foot - top), deep = (foot - top) * .035;
+  const leaf = (y0, y1, m) => { c.beginPath(); c.moveTo(x - side(y0) + m, y0 + m); c.lineTo(x + side(y0) - m, y0 + m); c.lineTo(x + side(y1) - m, y1 - m); c.lineTo(x - side(y1) + m, y1 - m); c.closePath(); };
+  // the case: halo, ruled shade, leaf, grain
+  c.lineJoin = 'round';
+  c.layer({ filter: 'blur(5px)' }, () => { leaf(top, foot, 0); c.strokeStyle = by('rgba(246,236,211,.9)', 'rgba(20,21,28,.9)'); c.lineWidth = 16; c.stroke(); });
+  // the path of the tip, with a mark at each end, where the beat falls
+  c.beginPath();
+  for (let i = -12; i <= 12; i++) { const a = A * i / 12, q = L + 7, l = i % 6 ? 4 : 8; c.moveTo(x + Math.sin(a) * q, py - Math.cos(a) * q); c.lineTo(x + Math.sin(a) * (q + l), py - Math.cos(a) * (q + l)); }
+  c.strokeStyle = INK; c.lineWidth = .9; c.stroke();
+  for (const s of [-1, 1]) { c.beginPath(); rounded(c, x + s * wb * .74 - 11, foot - 2, 22, 9, 4); c.fillStyle = INK; c.fill(); }
+  c.save(); c.translate(deep, deep * .6); leaf(top, foot, 0); c.clip(); c.beginPath();
+  for (let y = top; y < foot; y += 2.4) { c.moveTo(x - wb, y); c.lineTo(x + wb, y); }
+  c.strokeStyle = by('rgba(18,21,31,.95)', 'rgba(234,223,196,.5)'); c.lineWidth = 1.2; c.stroke(); c.restore();
+  leaf(top, foot, 0); c.fillStyle = by('#F4E9CD', '#1C1E28'); c.fill();
+  c.save(); c.clip(); c.beginPath();
+  for (let y = top + 3; y < foot; y += 3) { c.moveTo(x - wb, y); c.quadraticCurveTo(x, y + 2.4 * c.noise(y * .3, 5), x + wb, y); }
+  const g = c.createLinearGradient(x - wb, 0, x + wb, 0); g.addColorStop(0, by('rgba(46,60,100,.1)', 'rgba(132,150,205,.3)')); g.addColorStop(1, by('rgba(46,60,100,.6)', 'rgba(132,150,205,.08)'));
+  c.strokeStyle = g; c.lineWidth = .8; c.stroke(); c.restore();
+  // the face with its scale, clear of grain
+  const rim = Math.max(5, wt * .16);
+  leaf(top, py, rim); c.fillStyle = by('#F8EFD8', '#14151C'); c.fill(); c.strokeStyle = INK; c.lineWidth = .8; c.stroke();
+  leaf(top, foot, 0); c.lineWidth = 2.6; c.stroke();
+  leaf(py, foot, rim); c.lineWidth = .8; c.stroke();
+  c.beginPath();
+  for (let v = LO; v <= HI; v += 10) { const y = py - L * reach(v), l = v % 20 ? 5 : 9; c.moveTo(x - l, y); c.lineTo(x + l, y); }
+  c.strokeStyle = by('rgba(18,21,31,.82)', 'rgba(234,223,196,.8)'); c.stroke();
+  c.font = '600 ' + clamp(L * .045, 9.5, 13).toFixed(1) + 'px noto-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK;
+  for (let v = 40; v <= HI; v += 20) c.fillText(v, x + (v % 40 ? 1 : -1) * Math.max(22, wt * .5), py - L * reach(v));
+  // the tempo on the front of the case
+  const room = foot - py, cap = Math.min(room * .56, side(py) * 1.6 / widthOf(say(d.bpm)));
+  figure(c, d, x - cap * .045, py + room / 2 + cap * .5, cap, 2 * wb, { bare: true });
+}
+function arm(c, bpm) { // upright
+  const { x, py, L } = G.arm, y = py - L * reach(bpm), s = clamp(L * .062, 11, 20);
+  c.lineCap = 'round';
+  for (const [o, col, q] of [[1.6, by('rgba(84,62,30,.35)', 'rgba(0,0,0,.6)'), 3.4], [0, INK, 3], [-.6, by('rgba(190,200,225,.45)', 'rgba(255,255,255,.7)'), .8]]) { c.beginPath(); c.moveTo(x + o, py); c.lineTo(x + o, py - L); c.strokeStyle = col; c.lineWidth = q; c.stroke(); }
+  // the weight: its upper edge is the one to read
+  const body = m => { c.beginPath(); c.moveTo(x - s + m, y + m); c.lineTo(x + s - m, y + m); c.lineTo(x + s * .62 - m, y + s * 1.7 - m); c.lineTo(x - s * .62 + m, y + s * 1.7 - m); c.closePath(); };
+  const g = c.createLinearGradient(x - s, y, x + s, y + s); g.addColorStop(0, '#C22C3E'); g.addColorStop(.55, '#A3182B'); g.addColorStop(1, '#78101F');
+  c.lineJoin = 'round'; body(0); c.strokeStyle = CREAM; c.lineWidth = 3.5; c.stroke(); c.fillStyle = g; c.fill();
+  body(3); c.strokeStyle = 'rgba(255,240,220,.75)'; c.lineWidth = .8; c.stroke();
+  c.beginPath(); // it slides up and down
+  for (const [o, h] of [[.62, -.3], [1.02, .3]]) { c.moveTo(x - s * .27, y + s * o); c.lineTo(x + s * .27, y + s * o); c.lineTo(x, y + s * (o + h)); c.closePath(); }
+  c.fillStyle = '#FFF6E2'; c.fill();
+  c.beginPath(); c.arc(x, py, s * .5, 0, TAU); c.fillStyle = INK; c.fill(); c.beginPath(); c.arc(x, py, s * .2, 0, TAU); c.fillStyle = CARMINE; c.fill();
 }
 
 // ---- State ----
@@ -637,15 +689,17 @@ const writeLink = () => { clearTimeout(linkTimer); linkTimer = setTimeout(() => 
 addEventListener('hashchange', () => { if (location.hash !== toLink() && fromLink(location.hash)) show(true); });
 
 // ---- Layout: 1 sheet that fits any screen, in units of a 390 wide page ----
-const page = $('page'), cvs = [0, 1, 2, 3].map(i => $('c' + i)), pens = cvs.map(inkCanvas);
-let k = 1, G = null, focus = false; // focus: only the tempo
+const page = $('page'), cvs = [0, 1, 2, 3, 4].map(i => $('c' + i)), pens = cvs.map(inkCanvas);
+let k = 1, G = null, focus = false, swing = false; // focus: only the tempo, as a figure or, with swing, as a pendulum
 function plan() {
   const W = page.clientWidth, H = page.clientHeight;
   if (focus) { // the figure takes all the room between the name and the beats, upright or on its side
     k = clamp(Math.min(W / 390, H / 460), .5, 2.4);
     const w = W / k, h = H / k, cx = w / 2, half = Math.min(w / 2 - 22, 420), e = Math.max(0, h - 460);
     const name = 52 + .2 * e, foot = h - 62 - .15 * e, dots = foot - 74 - .12 * e, base = dots - 34, cap = base - name - 24, cy = base - cap / 2, ry = Math.min(cap * .75, 320);
-    G = { W, H, w, h, cx, half, name, cap, base, foot, dots, cy, ry, rx: Math.min(w / 2 - 12, 460), pivot: cy + 1.6 * ry, signs: 40, x0: cx - half, x1: cx + half, R: 41, r: 29, side: Math.min(half - 32, 150) };
+    const wide = swing && w > 1.5 * h, top = wide ? 44 : base - cap + 18, ends = wide ? h - 34 : base, tall = ends - top, L = tall * .7, A = Math.min(.6, Math.asin(Math.min(1, (half - 20) / L)));
+    G = { wide, arm: { x: cx, top, foot: ends, py: top + L, L, A, wt: tall * .15, wb: Math.min(tall * .36, half - 14) }, W, H, w, h, cx, half, name, cap, base, foot, dots, cy, ry, rx: Math.min(w / 2 - 12, 460), pivot: cy + 1.6 * ry, signs: 40, x0: cx - half, x1: cx + half, R: 41, r: 29, side: Math.min(half - 32, 150) };
+    if (wide) Object.assign(G, { half: Math.min(half, w * .4 - 138), side: Math.min(150, w * .4 - G.arm.wb - 54), cx: w * .7, name: h * .3, dots: h * .5, foot: h * .74, cy: h / 2, ry: h * .42, rx: w * .3 - 12, pivot: h * 1.15 }).arm.x = w * .3; // on its side: the metronome to the left, the rest to the right
     return;
   }
   k = clamp(Math.min(W / 390, H / 640), .8, 1.6);
@@ -659,6 +713,7 @@ function size() {
   const dpr = Math.min(devicePixelRatio || 1, 2.5);
   cvs.forEach(c => { c.width = Math.round(G.W * dpr); c.height = Math.round(G.H * dpr); });
   cvs.forEach(c => c.getContext('2d').setTransform(dpr * k, 0, 0, dpr * k, 0, 0));
+  if (focus) cvs[4].style.transformOrigin = `${G.arm.x * k}px ${G.arm.py * k}px`;
   sheetKey = ''; sheet(); ink(); put();
 }
 const wipe = i => { const x = cvs[i].getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cvs[i].width, cvs[i].height); x.restore(); };
@@ -670,7 +725,7 @@ function sheet() { // paper once for each window size, then the fan for each tem
     sheetKey = key; paper(c, G.w, G.h, 7);
     blank = document.createElement('canvas'); blank.width = cvs[0].width; blank.height = cvs[0].height; blank.getContext('2d').drawImage(cvs[0], 0, 0);
   } else { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(blank, 0, 0); x.restore(); }
-  const rays = pen => fan(pen, S, G.cx, G.cy, G.rx, G.ry, G.pivot);
+  const rays = pen => fan(pen, S, G.wide ? G.arm.x : G.cx, G.cy, G.rx, G.ry, G.pivot);
   rays(c);
   wipe(1); rays(pens[1]); // the same rays in carmine, unseen until a beat lights them
   const q = cvs[1].getContext('2d'); q.save(); q.globalCompositeOperation = 'source-in'; q.fillStyle = CARMINE; q.fillRect(0, 0, G.w, G.h); q.restore();
@@ -678,16 +733,19 @@ function sheet() { // paper once for each window size, then the fan for each tem
 const ms = () => 60000 / S.bpm;
 const dot = i => ({ x: G.cx + (i - (S.acc.length - 1) / 2) * Math.min(46, 2 * G.half / S.acc.length), y: G.dots, ns: S.acc[i] === 2 ? 13 : 9 }); // a beat in the focus view
 function ink() {
-  wipe(2);
+  wipe(2); wipe(4);
   const c = pens[2], d = { bpm: S.bpm, name: nameOf(S.bpm), beats: S.acc.length, unit: 4, acc: S.acc, sub: S.sub };
-  heading(c, d, G.cx, G.name, 38, 2 * G.half);
-  sign(c, dark ? 'sun' : 'moon', G.x0 + 14, G.signs); sign(c, focus ? 'close' : 'open', G.x1 - 14, G.signs);
+  heading(c, d, G.cx, G.name, 38, focus ? 2 * G.half : 2 * G.half - 152);
+  sign(c, dark ? 'sun' : 'moon', G.x0 + 14, G.signs); sign(c, focus ? 'close' : 'open', G.x1 - 14, G.signs); sign(c, focus && swing ? 'figure' : 'swing', G.x1 - 62, G.signs);
   medal(c, G.cx - G.side, G.foot, G.r, false, S.bpm > LO ? S.bpm - 1 : null);
   medal(c, G.cx, G.foot, G.R, false, 1, playIcon(on));
   medal(c, G.cx + G.side, G.foot, G.r, true, S.bpm < HI ? S.bpm + 1 : null);
   if (focus) {
-    const cap = Math.min(G.cap, 2 * G.half / (widthOf(say(S.bpm)) + .09));
-    figure(c, d, G.cx - cap * .045, G.base - (G.cap - cap) / 2, cap, 2 * G.half, { bare: true });
+    if (swing) { metronome(c, d); arm(pens[4], S.bpm); }
+    else {
+      const cap = Math.min(G.cap, 2 * G.half / (widthOf(say(S.bpm)) + .09));
+      figure(c, d, G.cx - cap * .045, G.base - (G.cap - cap) / 2, cap, 2 * G.half, { bare: true });
+    }
     S.acc.forEach((v, i) => { const q = dot(i); raised(c, col => { c.fillStyle = col || INK; (v ? head : hollowHead)(c, q.x, q.y, q.ns); }, .5); });
     mark(c, dot(0).x - 24, G.dots, 5);
     return;
@@ -706,9 +764,9 @@ function ink() {
 // The touch areas stand on the drawing.
 const spot = (el, x, y, w, h) => { el.style.cssText = `left:${x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px`; };
 function put() {
-  spot($('theme'), G.x0 - 8, G.signs - 22, 44, 44); spot($('focus'), G.x1 - 36, G.signs - 22, 44, 44);
-  spot($('name'), G.cx - 130, G.name - 38, 260, 52);
-  spot($('tapbig'), G.x0, G.name + 16, 2 * G.half, G.base - G.name - 6);
+  spot($('theme'), G.x0 - 8, G.signs - 22, 44, 44); spot($('focus'), G.x1 - 36, G.signs - 22, 44, 44); spot($('swing'), G.x1 - 84, G.signs - 22, 44, 44);
+  const wide = focus ? 260 : Math.min(260, 2 * G.half - 168); spot($('name'), G.cx - wide / 2, G.name - 38, wide, 52);
+  if (G.wide) spot($('tapbig'), G.arm.x - 170, G.arm.top - 16, 340, G.arm.foot - G.arm.top + 30); else spot($('tapbig'), G.x0, G.name + 16, 2 * G.half, G.base - G.name - 6);
   for (const [id, x, q] of [['slow', G.cx - G.side, G.r], ['play', G.cx, G.R], ['fast', G.cx + G.side, G.r]]) { spot($(id), x - q, G.foot - q, 2 * q, 2 * q); $(id).style.borderRadius = '50%'; }
   if (focus) { const a = dot(0).x - 44, b = Math.max(dot(S.acc.length - 1).x + 22, G.cx + 44); spot($('sig'), a, G.dots - 22, b - a, 44); return; }
   const n = S.acc.length, step = Math.min((2 * G.half + 12) / 6, 84), cell = cellOf(G, n), x9 = G.x0 + 7.6 * G.sp;
@@ -721,7 +779,7 @@ function put() {
 }
 
 // ---- Sound: a wooden tick, and the little bell of the old metronomes on the accents ----
-let ac, press, out, noise, on = false, run = 0, timer, next = 0, beat = 0, part = 0, live = 1, beats = [], lock;
+let ac, press, out, noise, on = false, run = 0, timer, next = 0, beat = 0, part = 0, live = 1, beats = [], lock, count = 0, swings = []; // swings: the way of the pendulum, 1 for each beat whatever the notes
 function tone(t, f, type, vol, len) {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + len);
@@ -745,8 +803,9 @@ function book() {
     const one = 60 / S.bpm, n = S.acc.length;
     if (part === 0) { live = S.sub; beat %= n; } // a new note value or bar comes in on a beat, never inside one
     const v = S.acc[beat] ?? 1, span = spanOf(beat, n, live), len = live > 0 ? one / live : one * span;
-    if (span) { beats.push({ t: next, dur: len, one, beat, part, live }); if (v) hit(next, part ? .5 : v); }
-    if (live < 1) { next += one; beat++; } else { next += len; if (++part >= live) { part = 0; beat++; } }
+    swings.push({ t: next, one, at: count + part / Math.max(1, live) });
+    if (span) { beats.push({ t: next, dur: len, one, beat, part, live, count }); if (v) hit(next, part ? .5 : v); }
+    if (live < 1) { next += one; beat++; count++; } else { next += len; if (++part >= live) { part = 0; beat++; count++; } }
   }
 }
 let busy = false;
@@ -762,10 +821,10 @@ async function start() {
   } catch { $('msg').textContent = 'Sound is blocked here. Open the app in your browser.'; busy = false; return; }
   busy = false; $('msg').textContent = '';
   out = ac.createGain(); out.gain.value = .9; out.connect(press); // a gain of its own for each run, so that a stop also silences what is booked
-  on = true; beat = part = 0; beats = []; next = ac.currentTime + .08; clearInterval(timer); book(); timer = setInterval(book, 25); label(); ink(); const id = ++run; requestAnimationFrame(() => frame(id));
+  on = true; beat = part = count = 0; beats = []; swings = []; cvs[4].style.transition = ''; next = ac.currentTime + .08; clearInterval(timer); book(); timer = setInterval(book, 25); label(); ink(); const id = ++run; requestAnimationFrame(() => frame(id));
   awake();
 }
-function stop() { on = false; clearInterval(timer); beats = []; out?.disconnect(); ac?.suspend(); awake(); label(); ink(); wipe(3); cvs[1].style.opacity = 0; }
+function stop() { on = false; clearInterval(timer); beats = []; cvs[4].style.transition = 'transform .5s'; cvs[4].style.transform = ''; out?.disconnect(); ac?.suspend(); awake(); label(); ink(); wipe(3); cvs[1].style.opacity = 0; }
 // The screen stays lit while it plays, and all the time in the focus view.
 const lit = () => (on || focus) && !document.hidden;
 async function awake() {
@@ -780,7 +839,12 @@ function frame(id) {
   if (!on || id !== run) return;
   const now = ac.currentTime - (ac.outputLatency || 0);
   while (beats.length > 1 && beats[1].t <= now) beats.shift();
-  const b = beats[0];
+  while (swings.length > 1 && swings[1].t <= now) swings.shift();
+  const b = beats[0], w = swings[0];
+  if (focus && swing && w) { // from rest it gathers way during the first beat, then it is at one side or the other on each beat
+    const at = w.at + Math.max(0, now - w.t) / w.one;
+    cvs[4].style.transform = `rotate(${-G.arm.A * Math.cos(at * Math.PI) * smooth(0, 1, at)}rad)`;
+  }
   if (b && b.t <= now) {
     const p = clamp((now - b.t) / b.dur), i = b.beat, v = S.acc[i], fits = i < S.acc.length && b.live === S.sub;
     wipe(3); cvs[1].style.opacity = still.matches || !v || b.part ? 0 : (1 - clamp((now - b.t) / b.one)) ** 2 * (v === 2 ? .9 : .5) * (focus && S.bpm > 180 ? .3 : 1); // over 3 flashes a second a full screen has to stay calm
@@ -789,6 +853,9 @@ function frame(id) {
       c.save(); c.globalAlpha = p < .6 ? 1 : 1 - (p - .6) / .4;
       const g = c.createRadialGradient(q.x, q.y, 1, q.x, q.y, z * 2.5); g.addColorStop(0, 'rgba(194,44,62,.5)'); g.addColorStop(1, 'rgba(194,44,62,0)');
       c.fillStyle = g; c.fillRect(q.x - 3 * z, q.y - 3 * z, 6 * z, 6 * z);
+      if (focus && swing && b.count) { // the end of the path where the arm has just turned
+        const { x, py, L, A } = G.arm, a = b.count % 2 ? A : -A; c.save(); c.translate(x + Math.sin(a) * (L + 11), py - Math.cos(a) * (L + 11)); c.rotate(a); c.beginPath(); c.arc(0, 0, v === 2 ? 7 : 5, 0, TAU); c.fillStyle = by('#C22C3E', '#FF5D70'); c.fill(); c.restore();
+      }
       c.fillStyle = by('#C22C3E', '#FF5D70'); const span = spanOf(i, S.acc.length, S.sub); if (focus) head(c, q.x, q.y, q.ns * 1.16); else if (span > 1) longNote(c, q, span, q.ns * 1.08, onLine(i)); else { head(c, q.x, q.y, q.ns * 1.16); stem(c, q); }
       c.restore();
     }
@@ -797,7 +864,7 @@ function frame(id) {
 }
 
 // ---- Controls ----
-let due = false;
+let due = false, rays = 0;
 function show(all) {
   $('bpm').value = S.bpm; $('bpm').setAttribute('aria-valuetext', S.bpm + ' beats per minute, ' + nameOf(S.bpm));
   $('name').setAttribute('aria-label', 'Tempo marking, ' + nameOf(S.bpm)); $('sig').setAttribute('aria-label', 'Beats in the bar, ' + S.acc.length);
@@ -807,7 +874,7 @@ function show(all) {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
   writeLink();
   if (all) put();
-  if (!due) { due = true; requestAnimationFrame(() => { due = false; sheet(); ink(); }); }
+  if (!due) { due = true; requestAnimationFrame(() => { due = false; ink(); clearTimeout(rays); if (focus) rays = setTimeout(sheet, 150); else sheet(); }); } // the large rays are slow to draw: they wait until the tempo settles, or the sound would stutter
 }
 const tempo = v => { v = clamp(Math.round(v), LO, HI); if (v !== S.bpm) { S.bpm = v; show(); } };
 function hold(b, fn) {
@@ -851,16 +918,31 @@ $('notes').addEventListener('keydown', e => { const i = beatOf(e); if (i >= 0 &&
 WORDS.forEach((_, n) => $('s' + n).addEventListener('click', () => { S.sub = VALUES[n]; show(true); }));
 // Back from a call or another app: wake the sound again.
 document.addEventListener('visibilitychange', async () => { awake(); if (document.hidden || !on) return; if (ac.state !== 'running') await ac.resume().catch(() => {}); });
-$('play').addEventListener('click', toggle); $('tapbig').addEventListener('click', toggle);
-$('theme').addEventListener('click', () => { dark = !dark; try { localStorage.setItem(KEY + '-dark', dark); } catch {} dress(); show(); });
-function setFocus(v) {
+$('play').addEventListener('click', toggle);
+// A tap on the figure starts and stops. On the pendulum, a drag anywhere on it slides the weight: down is faster, as on a real one.
+let drag = null, dragged = false;
+$('tapbig').addEventListener('pointerdown', e => { dragged = false; if (focus && swing && e.isPrimary) { drag = { y: e.clientY, bpm: S.bpm }; $('tapbig').setPointerCapture(e.pointerId); } });
+$('tapbig').addEventListener('pointermove', e => {
+  if (!drag || !e.isPrimary) return;
+  if (!dragged) { const d = e.clientY - drag.y; if (Math.abs(d) < 6) return; dragged = true; drag.y += 6 * Math.sign(d); }
+  tempo(drag.bpm + (e.clientY - drag.y) / (G.arm.L * k * (reach(LO) - reach(HI))) * (HI - LO));
+});
+for (const e of ['pointerup', 'pointercancel']) $('tapbig').addEventListener(e, () => { drag = null; });
+$('tapbig').addEventListener('click', () => { if (dragged) dragged = false; else toggle(); });
+$('theme').addEventListener('click', () => { dark = !dark; try { localStorage.setItem(KEY + '-dark', dark); } catch {} dress(); sheet(); show(); });
+function setFocus(v, full) {
   if (v === focus) return;
-  focus = v; page.classList.toggle('focus', v); $('focus').setAttribute('aria-pressed', v);
+  focus = v; page.classList.toggle('focus', v); face();
   // An iPhone has no full screen for pages: there the view still changes, and the home screen app hides the browser.
-  if (v) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (full) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   awake(); size(); $('play').focus({ preventScroll: true, focusVisible: false }); // so that Space plays, not leaves
 }
-$('focus').setAttribute('aria-pressed', false); $('focus').addEventListener('click', () => setFocus(!focus));
+const face = () => { page.classList.toggle('swing', focus && swing); $('focus').setAttribute('aria-pressed', focus); $('swing').setAttribute('aria-pressed', focus && swing); }; face();
+$('focus').addEventListener('click', () => { if (!focus) swing = false; setFocus(!focus, !focus); });
+$('swing').addEventListener('click', () => {
+  if (!focus) { swing = true; setFocus(true, matchMedia('(pointer:coarse)').matches); return; } // on a computer the pendulum stays in its window
+  swing = !swing; face(); size(); $('play').focus({ preventScroll: true, focusVisible: false });
+});
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFocus(false); }); // Esc, or the back gesture
 let taps = [];
 const tapped = () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2200) taps = []; taps = [...taps, t].slice(-6); if (taps.length > 1) tempo(60000 * (taps.length - 1) / (t - taps[0])); };
@@ -870,6 +952,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); toggle(); }
   const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); tempo(S.bpm + by * (e.shiftKey ? 10 : 1)); }
   if (e.key === 't' || e.key === 'T') tapped();
+  if (e.key === 'Escape') setFocus(false);
 });
 const boot = () => {
   fromLink(location.search + '-' + location.hash);
