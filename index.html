@@ -44,7 +44,8 @@ button:disabled{cursor:default}
 #msg{position:absolute;margin:0;left:16px;right:16px;bottom:10px;text-align:center;font-size:14px;color:var(--carmine);pointer-events:none}
 #page.stage{min-height:0}
 .swing #tapbig{touch-action:none;cursor:ns-resize}
-.bare :is(#slow,#play,#fast,#theme,#swing),.bare.swing #sig{display:none}
+#theme,#bell,#focus,#swing{z-index:1}
+.bare :is(#slow,#play,#fast,#theme,#bell,#swing),.bare.swing #sig{display:none}
 .stage :is(#notes,#bpm,#tap,#s0,#s1,#s2,#s3,#s4,#s5){display:none}
 /* The drawer to pick from: the tempo names, or the bar */
 #picker{width:min(100%,440px);max-width:none;max-height:88%;margin:auto auto 0;padding:0;border:1px solid var(--carmine);border-bottom:0;border-radius:22px 22px 0 0;background:var(--leaf);color:var(--ink);overscroll-behavior:contain;-webkit-user-select:none;user-select:none;translate:0 100%;transition:translate .28s cubic-bezier(.2,.8,.2,1),overlay .28s allow-discrete,display .28s allow-discrete}
@@ -77,7 +78,7 @@ button:disabled{cursor:default}
 <div id="page">
 <h1>Metronome</h1>
 <canvas id="c0" aria-hidden="true"></canvas><canvas id="c1" style="opacity:0" aria-hidden="true"></canvas><canvas id="c2" aria-hidden="true"></canvas><canvas id="c3" aria-hidden="true"></canvas><canvas id="c4" aria-hidden="true"></canvas>
-<button id="theme" aria-label="Theme"></button><button id="focus" aria-label="Focus, full screen"></button><button id="swing" aria-label="Metronome"></button>
+<button id="theme" aria-label="Theme"></button><button id="bell" aria-label="Bell on the accents"></button><button id="focus" aria-label="Focus, full screen"></button><button id="swing" aria-label="Metronome"></button>
 <button id="name" aria-haspopup="dialog"></button>
 <button id="tapbig" aria-label="Start or stop"></button>
 <button id="sig" aria-haspopup="dialog"></button>
@@ -596,12 +597,18 @@ function plaque(c, text, x, y, w, h) {
   c.font = 'italic 700 18px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = CARMINE; c.fillText(text, x + w / 2, y + h / 2 + 6, w - 20);
 }
 const SIGNS = {
+  bell: 'M12 3A6 6 0 0 1 18 9V14L20 17H4L6 14V9A6 6 0 0 1 12 3ZM10 20H14L12 21.5Z',
   black: 'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 5A7 7 0 0 0 12 19Z',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z',
   sun: 'M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 1V3.5M12 20.5V23M1 12H3.5M20.5 12H23M4.2 4.2L6 6M18 18L19.8 19.8M4.2 19.8L6 18M18 6L19.8 4.2',
   open: 'M3 9V3H9ZM15 3H21V9ZM21 15V21H15ZM9 21H3V15Z', close: 'M9 3V9H3ZM21 9H15V3ZM15 21V15H21ZM3 15H9V21Z',
   swing: 'M8 3H16L20 21H4ZM9.5 5L6.5 19H17.5L14.5 5ZM12 17L19.5 6', figure: 'M5 18.5A4 2.8 -20 1 0 12.5 16A4 2.8 -20 1 0 5 18.5ZM12.6 16V3',
 };
+function strike(c, x, y) { // crossed out
+  c.save(); c.lineCap = 'round';
+  for (const [col, q] of [[GROUND, 6], [CARMINE, 1.8]]) { c.beginPath(); c.moveTo(x - 9, y - 9); c.lineTo(x + 9, y + 9); c.strokeStyle = col; c.lineWidth = q; c.stroke(); }
+  c.restore();
+}
 function sign(c, id, x, y) { // the two small signs in the upper corners
   const p = new Path2D(SIGNS[id]);
   c.save(); c.translate(x - 12, y - 12); c.fillStyle = c.strokeStyle = CARMINE; c.lineWidth = 1.6; c.lineCap = c.lineJoin = 'round'; c.fill(p); c.stroke(p); c.restore();
@@ -761,7 +768,7 @@ function ink() {
   const c = pens[2], d = { bpm: S.bpm, name: nameOf(S.bpm), beats: S.acc.length, unit: 4, acc: S.acc, sub: S.sub };
   heading(c, d, G.cx, G.name, 38, stage ? 2 * G.half : 2 * G.half - 152);
   c.save(); if (bare) c.globalAlpha = .45; sign(c, bare ? 'close' : 'open', G.x1 - 14, G.signs); c.restore();
-  if (!bare) { sign(c, black ? 'sun' : dark ? 'black' : 'moon', G.x0 + 14, G.signs); sign(c, swing ? 'figure' : 'swing', G.x1 - 62, G.signs); keys(c); }
+  if (!bare) { sign(c, black ? 'sun' : dark ? 'black' : 'moon', G.x0 + 14, G.signs); sign(c, 'bell', G.x0 + 62, G.signs); if (!bell) strike(c, G.x0 + 62, G.signs); sign(c, swing ? 'figure' : 'swing', G.x1 - 62, G.signs); keys(c); }
   if (stage) {
     if (swing) { metronome(c, d); arm(pens[4], S.bpm); }
     else {
@@ -786,7 +793,7 @@ function ink() {
 // The touch areas stand on the drawing.
 const spot = (el, x, y, w, h) => { el.style.cssText = `left:${x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px`; };
 function put() {
-  spot($('theme'), G.x0 - 8, G.signs - 22, 44, 44); spot($('focus'), G.x1 - 36, G.signs - 22, 44, 44); spot($('swing'), G.x1 - 84, G.signs - 22, 44, 44);
+  spot($('theme'), G.x0 - 8, G.signs - 22, 44, 44); spot($('bell'), G.x0 + 40, G.signs - 22, 44, 44); spot($('focus'), G.x1 - 36, G.signs - 22, 44, 44); spot($('swing'), G.x1 - 84, G.signs - 22, 44, 44);
   const wide = stage ? 260 : Math.min(260, 2 * G.half - 168); spot($('name'), G.cx - wide / 2, G.name - 38, wide, 52);
   if (G.wide) spot($('tapbig'), G.arm.x - 170, G.arm.top - 16, 340, G.arm.foot - G.arm.top + 30); else spot($('tapbig'), G.x0, G.name + 16, 2 * G.half, G.base - G.name - 6);
   for (const [id, x, q] of [['slow', G.cx - G.side, G.r], ['play', G.cx, G.R], ['fast', G.cx + G.side, G.r]]) { spot($(id), x - q, G.foot - q, 2 * q, 2 * q); $(id).style.borderRadius = '50%'; }
@@ -801,6 +808,7 @@ function put() {
 }
 
 // ---- Sound: a wooden tick, and the little bell of the old metronomes on the accents ----
+let bell = true; try { bell = localStorage.getItem(KEY + '-bell') !== 'false'; } catch {}
 let ac, press, out, noise, on = false, run = 0, timer, next = 0, beat = 0, part = 0, live = 1, beats = [], lock, count = 0, swings = []; // swings: the way of the pendulum, 1 for each beat whatever the notes
 function tone(t, f, type, vol, len) {
   const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
@@ -816,7 +824,7 @@ function knock(t, f, vol, len) {
 function hit(t, v) {
   if (v === .5) { tone(t, 1480, 'sine', .42, .045); knock(t, 2900, 1, .028); return; } // the notes inside a beat: higher and lighter, still clear on a phone
   tone(t, 920, 'sine', .55, .06); knock(t, 2100, 1.1, .035);
-  if (v === 2) { tone(t, 2093, 'sine', .42, .55); tone(t, 5776, 'sine', .14, .25); }
+  if (v === 2 && bell) { tone(t, 2093, 'sine', .42, .55); tone(t, 5776, 'sine', .14, .25); }
 }
 function book() {
   const ahead = document.hidden ? 1.6 : .12;
@@ -972,6 +980,8 @@ function setBare(v) {
 $('focus').addEventListener('click', () => { setBare(!bare); if (bare && !on) start(); }); // the focus mode gives the tempo at once
 $('swing').addEventListener('click', () => { swing = !swing; face(); size(); rest(); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setBare(false); }); // Esc, or the back gesture
+$('bell').setAttribute('aria-pressed', bell);
+$('bell').addEventListener('click', () => { bell = !bell; $('bell').setAttribute('aria-pressed', bell); try { localStorage.setItem(KEY + '-bell', bell); } catch {} ink(); });
 let taps = [];
 const tapped = () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2200) taps = []; taps = [...taps, t].slice(-6); if (taps.length > 1) tempo(60000 * (taps.length - 1) / (t - taps[0])); };
 $('tap').addEventListener('pointerdown', tapped); $('tap').addEventListener('click', e => { if (!e.detail) tapped(); });

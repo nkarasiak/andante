@@ -22,6 +22,7 @@ It opens on the metronome: the arm reaches a side on each beat. Tap the metronom
 | Tempo name | Tap the Italian name |
 | Beats in the bar, 1 to 8 | Tap the time signature, or the row of beats under the metronome |
 | Accent | On the score, tap a note. Accented beats ring a small bell |
+| Bell of the accents | Tap the bell at the top to mute it, or to bring it back |
 | Silence a beat | Press and hold a note. Tap it to bring it back |
 | Note values | Whole, half, quarter, eighths, triplets or sixteenths |
 | Theme | Tap the sign in the upper left corner: light, dark, then pure black for an OLED screen. Until then it follows the system |
