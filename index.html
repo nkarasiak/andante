@@ -27,6 +27,7 @@
 
 :root{color-scheme:light;--ground:#ecddba;--ink:#12151f;--carmine:#a3182b;--leaf:#f4e9cd;overscroll-behavior:none}
 :root.dark{color-scheme:dark;--ground:#14151c;--ink:#eadfc4;--carmine:#e0485a;--leaf:#1c1e28}
+:root.black{--ground:#000;--leaf:#000}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--ground);color:var(--ink);font:500 16px/1.4 "Noto Serif",Georgia,serif;overflow-x:clip}
@@ -76,7 +77,7 @@ button:disabled{cursor:default}
 <div id="page">
 <h1>Metronome</h1>
 <canvas id="c0" aria-hidden="true"></canvas><canvas id="c1" style="opacity:0" aria-hidden="true"></canvas><canvas id="c2" aria-hidden="true"></canvas><canvas id="c3" aria-hidden="true"></canvas><canvas id="c4" aria-hidden="true"></canvas>
-<button id="theme" aria-label="Dark mode"></button><button id="focus" aria-label="Focus, full screen"></button><button id="swing" aria-label="Metronome"></button>
+<button id="theme" aria-label="Theme"></button><button id="focus" aria-label="Focus, full screen"></button><button id="swing" aria-label="Metronome"></button>
 <button id="name" aria-haspopup="dialog"></button>
 <button id="tapbig" aria-label="Start or stop"></button>
 <button id="sig" aria-haspopup="dialog"></button>
@@ -151,8 +152,8 @@ function inkCanvas(el) {
 <script>
 {
 // ---- The engraving ----
-let dark = false, GROUND, INK, CARMINE, CREAM; // set in dress(). At night the ink is pale, and CREAM, the bare paper in a cut, is dark.
-const by = (day, night) => dark ? night : day;
+let dark = false, black = false, GROUND, INK, CARMINE, CREAM; // set in dress(). At night the ink is pale, and CREAM, the bare paper in a cut, is dark.
+const by = (day, night) => !dark ? day : black ? night.replace(/#14151C|#1C1E28/, '#000').replace('20,21,28', '0,0,0') : night; // black: the night for an OLED screen, where the ground is unlit
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -172,6 +173,7 @@ function paper(c, w, h, inset) {
   const O = 40;
   c.fillStyle = GROUND;
   c.fillRect(-O, -O, w + 2 * O, h + 2 * O);
+  if (black) return; // no paper at all: every pixel of the ground stays off
   const H = (x, y) => c.noise(x * 0.11, y * 0.11) * 0.9 + c.noise(x * 0.031 + 7, y * 0.034 + 3) * 2.2;
   c.shade(-O, -O, w + 2 * O, h + 2 * O, (x, y) => {
     const e = 1.6, a = H(x, y);
@@ -594,6 +596,7 @@ function plaque(c, text, x, y, w, h) {
   c.font = 'italic 700 18px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = CARMINE; c.fillText(text, x + w / 2, y + h / 2 + 6, w - 20);
 }
 const SIGNS = {
+  black: 'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 5A7 7 0 0 0 12 19Z',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z',
   sun: 'M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 1V3.5M12 20.5V23M1 12H3.5M20.5 12H23M4.2 4.2L6 6M18 18L19.8 19.8M4.2 19.8L6 18M18 6L19.8 4.2',
   open: 'M3 9V3H9ZM15 3H21V9ZM21 15V21H15ZM9 21H3V15Z', close: 'M9 3V9H3ZM21 9H15V3ZM15 21V15H21ZM3 15H9V21Z',
@@ -622,7 +625,7 @@ function metronome(c, d) {
   c.strokeStyle = by('rgba(18,21,31,.95)', 'rgba(234,223,196,.5)'); c.lineWidth = 1.2; c.stroke(); c.restore();
   leaf(top, foot, 0); c.fillStyle = by('#F4E9CD', '#1C1E28'); c.fill();
   c.save(); c.clip(); c.beginPath();
-  for (let y = top + 3; y < foot; y += 3) { c.moveTo(x - wb, y); c.quadraticCurveTo(x, y + 2.4 * c.noise(y * .3, 5), x + wb, y); }
+  if (!black) for (let y = top + 3; y < foot; y += 3) { c.moveTo(x - wb, y); c.quadraticCurveTo(x, y + 2.4 * c.noise(y * .3, 5), x + wb, y); }
   const g = c.createLinearGradient(x - wb, 0, x + wb, 0); g.addColorStop(0, by('rgba(46,60,100,.1)', 'rgba(132,150,205,.3)')); g.addColorStop(1, by('rgba(46,60,100,.6)', 'rgba(132,150,205,.08)'));
   c.strokeStyle = g; c.lineWidth = .8; c.stroke(); c.restore();
   // the face with its scale, clear of grain
@@ -669,13 +672,14 @@ try { take(JSON.parse(localStorage.getItem(KEY))); } catch {}
 
 // ---- Day and night: as the system has it, until the sign in the corner is pressed ----
 function dress() {
-  [GROUND, INK, CARMINE, CREAM] = dark ? ['#14151C', '#EADFC4', '#E0485A', '#14151C'] : ['#ECDDBA', '#12151F', '#A3182B', '#F8EFD8'];
-  document.documentElement.classList.toggle('dark', dark);
+  [GROUND, INK, CARMINE, CREAM] = dark ? [by('', '#14151C'), '#EADFC4', '#E0485A', by('', '#14151C')] : ['#ECDDBA', '#12151F', '#A3182B', '#F8EFD8'];
+  document.documentElement.classList.toggle('dark', dark); document.documentElement.classList.toggle('black', black);
   document.querySelector('meta[name=theme-color]').content = GROUND;
-  $('theme').setAttribute('aria-pressed', dark);
+  $('theme').setAttribute('aria-label', 'Theme, ' + (black ? 'black' : dark ? 'dark' : 'light'));
 }
 dark = matchMedia('(prefers-color-scheme:dark)').matches;
 try { dark = JSON.parse(localStorage.getItem(KEY + '-dark')) ?? dark; } catch {}
+black = dark === 'black'; dark = !!dark; // kept as false, true or "black"
 dress();
 
 // ---- Settings in the address: #bpm-120-beats-3-notes-triplets-accents-1-3-silent-2 ----
@@ -735,13 +739,13 @@ const wipe = i => { const x = cvs[i].getContext('2d'); x.save(); x.setTransform(
 let blank = null, sheetKey = '';
 function sheet() { // paper once for each window size, then the fan for each tempo
   const c = pens[0], x = cvs[0].getContext('2d');
-  const key = G.W + 'x' + G.H + dark;
+  const key = G.W + 'x' + G.H + dark + black;
   if (sheetKey !== key) {
     sheetKey = key; paper(c, G.w, G.h, 7);
     blank = document.createElement('canvas'); blank.width = cvs[0].width; blank.height = cvs[0].height; blank.getContext('2d').drawImage(cvs[0], 0, 0);
   } else { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(blank, 0, 0); x.restore(); }
   const rays = pen => fan(pen, S, G.wide ? G.arm.x : G.cx, G.cy, G.rx, G.ry, G.pivot);
-  rays(c);
+  if (!black) rays(c); // on black they only show on the beat
   wipe(1); rays(pens[1]); // the same rays in carmine, unseen until a beat lights them
   const q = cvs[1].getContext('2d'); q.save(); q.globalCompositeOperation = 'source-in'; q.fillStyle = CARMINE; q.fillRect(0, 0, G.w, G.h); q.restore();
 }
@@ -757,7 +761,7 @@ function ink() {
   const c = pens[2], d = { bpm: S.bpm, name: nameOf(S.bpm), beats: S.acc.length, unit: 4, acc: S.acc, sub: S.sub };
   heading(c, d, G.cx, G.name, 38, stage ? 2 * G.half : 2 * G.half - 152);
   c.save(); if (bare) c.globalAlpha = .45; sign(c, bare ? 'close' : 'open', G.x1 - 14, G.signs); c.restore();
-  if (!bare) { sign(c, dark ? 'sun' : 'moon', G.x0 + 14, G.signs); sign(c, swing ? 'figure' : 'swing', G.x1 - 62, G.signs); keys(c); }
+  if (!bare) { sign(c, black ? 'sun' : dark ? 'black' : 'moon', G.x0 + 14, G.signs); sign(c, swing ? 'figure' : 'swing', G.x1 - 62, G.signs); keys(c); }
   if (stage) {
     if (swing) { metronome(c, d); arm(pens[4], S.bpm); }
     else {
@@ -947,7 +951,9 @@ $('tapbig').addEventListener('pointermove', e => {
 });
 for (const e of ['pointerup', 'pointercancel']) $('tapbig').addEventListener(e, () => { drag = null; });
 $('tapbig').addEventListener('click', () => { if (dragged) dragged = false; else toggle(); });
-$('theme').addEventListener('click', () => { dark = !dark; try { localStorage.setItem(KEY + '-dark', dark); } catch {} dress(); sheet(); show(); });
+$('theme').addEventListener('click', () => { // light, dark, black
+  [dark, black] = !dark ? [true, false] : !black ? [true, true] : [false, false];
+  try { localStorage.setItem(KEY + '-dark', JSON.stringify(black ? 'black' : dark)); } catch {} dress(); sheet(); show(); });
 // Two pages, the metronome and the score, and the focus mode of each: full screen, with nothing left to press but the thing itself.
 const rest = () => $(bare ? 'tapbig' : 'play').focus({ preventScroll: true, focusVisible: false }); // so that Space plays
 function face() {

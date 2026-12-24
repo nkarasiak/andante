@@ -24,7 +24,7 @@ It opens on the metronome: the arm reaches a side on each beat. Tap the metronom
 | Accent | On the score, tap a note. Accented beats ring a small bell |
 | Silence a beat | Press and hold a note. Tap it to bring it back |
 | Note values | Whole, half, quarter, eighths, triplets or sixteenths |
-| Dark mode | Tap the moon or the sun. Until then it follows the system |
+| Theme | Tap the sign in the upper left corner: light, dark, then pure black for an OLED screen. Until then it follows the system |
 | Metronome or score | Tap the note, or the small metronome, at the top |
 | Focus | Tap the sign in the upper right corner: full screen, with only the metronome, its tempo and its name, and the screen stays on. It starts at once; tap the metronome to stop and start. Tap the sign again, or press Esc, to leave |
 
