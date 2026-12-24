@@ -8,17 +8,19 @@ A metronome drawn as the first line of an engraved 19th century piano score. It 
 
 ## Use
 
+It opens on a metronome whose arm swings from side to side and reaches a side on each beat. The score is one tap away.
+
 | To change | Do this |
 |---|---|
-| Tempo, 30 to 240 | Tap − or + (hold to go faster), slide the ruler, or tap **Tap tempo** in time |
+| Tempo, 30 to 240 | Drag the weight of the metronome (down is faster), tap − or + (hold to go faster), slide the ruler of the score, or tap **Tap tempo** in time |
 | Tempo name | Tap the Italian name |
-| Beats in the bar, 1 to 8 | Tap the time signature |
-| Accent | Tap a note. Accented beats ring a small bell |
+| Beats in the bar, 1 to 8 | Tap the time signature, or the row of beats under the metronome |
+| Accent | On the score, tap a note. Accented beats ring a small bell |
 | Silence a beat | Press and hold a note. Tap it to bring it back |
 | Note values | Whole, half, quarter, eighths, triplets or sixteenths |
 | Dark mode | Tap the moon or the sun. Until then it follows the system |
-| Only the tempo | Tap the sign in the upper right corner: full screen, a large figure, and the screen stays on. Tap the row of beats there to change the bar and the note values. Tap the sign again, or press Esc, to leave |
-| The pendulum | Tap the small metronome at the top. The arm swings from side to side and reaches a side on each beat. Drag the weight up or down to change the tempo. The note brings the large figure |
+| Metronome or score | Tap the note, or the small metronome, at the top |
+| Focus | Tap the sign in the upper right corner: full screen, with only the metronome, its tempo and its name, and the screen stays on. It starts at once; tap the metronome to stop and start. Tap the sign again, or press Esc, to leave |
 
 The screen also stays on while the metronome plays.
 
