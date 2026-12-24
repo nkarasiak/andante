@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Engraved score metronome</title>
+<meta name="description" content="A metronome drawn as an engraved 19th century piano score. Tempo, bar, accents and note values, all in the link.">
+<meta name="theme-color" content="#ecddba">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Andante">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+@font-face{font-family:"Noto Serif Display";font-style:italic;font-weight:600 700;src:url(fonts/noto-serif-display-bold-italic.woff2) format("woff2")}
+@font-face{font-family:"Noto Serif";font-style:normal;font-weight:600 700;src:url(fonts/noto-serif-bold.woff2) format("woff2")}
+
+:root{color-scheme:light;--ground:#ecddba;--ink:#12151f;--carmine:#a3182b;--leaf:#f4e9cd;overscroll-behavior:none}
+:root.dark{color-scheme:dark;--ground:#14151c;--ink:#eadfc4;--carmine:#e0485a;--leaf:#1c1e28}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--ground);color:var(--ink);font:500 16px/1.4 "Noto Serif",Georgia,serif;overflow-x:clip}
+#page{position:relative;height:100%;min-height:544px;overflow:hidden;-webkit-user-select:none;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+h1,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+button,input{position:absolute;margin:0;padding:0;border:0;background:none;color:transparent;font:16px serif;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:12px}
+button:disabled{cursor:default}
+:focus-visible{outline:2.5px solid var(--carmine);outline-offset:1px}
+#bpm{touch-action:pan-y}
+#bpm::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:44px;background:transparent}
+#bpm::-webkit-slider-runnable-track{height:44px}
+#bpm::-moz-range-thumb{width:28px;height:44px;border:0;background:transparent}
+#msg{position:absolute;left:16px;right:16px;bottom:10px;text-align:center;font-size:14px;color:var(--carmine);pointer-events:none}
+#page.focus{min-height:0}
+.focus :is(#notes,#bpm,#tap,#s0,#s1,#s2,#s3,#s4,#s5){display:none}
+/* The drawer to pick from: the tempo names, or the bar */
+#picker{width:min(100%,440px);max-width:none;max-height:88%;margin:auto auto 0;padding:0;border:1px solid var(--carmine);border-bottom:0;border-radius:22px 22px 0 0;background:var(--leaf);color:var(--ink);overscroll-behavior:contain;-webkit-user-select:none;user-select:none;translate:0 100%;transition:translate .28s cubic-bezier(.2,.8,.2,1),overlay .28s allow-discrete,display .28s allow-discrete}
+#picker[open]{translate:0}
+@starting-style{#picker[open]{translate:0 100%}}
+#picker::backdrop{background:rgba(8,9,14,.55)}
+#picker>div{margin:4px 4px 0;padding:14px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid color-mix(in srgb,var(--carmine) 45%,transparent);border-bottom:0;border-radius:18px 18px 0 0}
+#picker h2{margin:0 0 8px;font:italic 700 24px/44px "Noto Serif Display",Georgia,serif;text-align:center}
+#picker *+h2{margin-top:14px}
+#picker button{position:relative;color:inherit;border-radius:10px}
+#picker .shut{position:absolute;top:19px;right:14px;width:44px;height:44px;color:var(--carmine)}
+.shut svg{width:18px;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;vertical-align:middle}
+.names button{display:flex;align-items:baseline;justify-content:space-between;width:100%;padding:7px 4px 11px 26px;font:italic 700 25px/1.3 "Noto Serif Display",Georgia,serif}
+.names small{font:700 14px "Noto Serif",Georgia,serif;opacity:.75}
+/* the line under each name is the ruler from 30 to 240, thick where that tempo lies */
+.names button::after{content:"";position:absolute;inset:auto 0 0;height:4px;background:linear-gradient(currentColor,currentColor) var(--at) 50%/var(--long) 4px no-repeat,linear-gradient(color-mix(in srgb,currentColor 30%,transparent) 0 0) 0 50%/100% 1px no-repeat}
+#picker [aria-pressed=true]{color:var(--carmine)}
+.names [aria-pressed=true]::before{content:"";position:absolute;left:4px;top:50%;width:13px;height:14px;margin-top:-9px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%,28% 50%)}
+.beats,.values{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.values{grid-template-columns:repeat(3,1fr);gap:4px}
+.beats button{display:grid;justify-items:center;gap:3px;padding:9px 0;border:1px solid color-mix(in srgb,var(--carmine) 40%,transparent);border-radius:13px}
+.beats [aria-pressed=true]{box-shadow:0 0 0 1.5px var(--carmine);border-color:var(--carmine)}
+.beats svg{height:25px;fill:currentColor}
+.values canvas{position:static;display:block;height:auto}
+@media (max-height:480px){#picker{width:min(100%,680px)}.names{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.beats{grid-template-columns:repeat(8,1fr)}.values{grid-template-columns:repeat(6,1fr)}#picker h2{line-height:32px;margin-bottom:4px}#picker .shut{top:11px}}
+@media (prefers-reduced-motion:reduce){#picker{transition:none}}
+</style>
+</head>
+<body>
+<div id="page">
+<h1>Metronome</h1>
+<canvas id="c0" aria-hidden="true"></canvas><canvas id="c1" style="opacity:0" aria-hidden="true"></canvas><canvas id="c2" aria-hidden="true"></canvas><canvas id="c3" aria-hidden="true"></canvas>
+<button id="theme" aria-label="Dark mode"></button><button id="focus" aria-label="Only the tempo, full screen"></button>
+<button id="name" aria-haspopup="dialog"></button>
+<button id="tapbig" aria-label="Start or stop"></button>
+<button id="sig" aria-haspopup="dialog"></button>
+<div id="notes" role="group" aria-label="Beats: tap to accent, hold to silence"></div>
+<input id="bpm" type="range" min="30" max="240" step="1" aria-label="Tempo">
+<button id="slow" aria-label="Slower by 1"></button><button id="play" aria-label="Start"></button><button id="fast" aria-label="Faster by 1"></button>
+<button id="s0" aria-label="Whole notes"></button><button id="s1" aria-label="Half notes"></button><button id="s2" aria-label="Quarter notes"></button><button id="s3" aria-label="Eighth notes"></button><button id="s4" aria-label="Triplets"></button><button id="s5" aria-label="Sixteenth notes"></button>
+<button id="tap">Tap tempo</button>
+<p id="msg" aria-live="polite"></p>
+</div>
+<dialog id="picker"><div></div></dialog>
+<script>
+// The drawing uses a few helpers that a browser canvas lacks (shade, layer, mask, noise). This adds them.
+function inkCanvas(el) {
+  const base = el.getContext('2d'), stack = [{ x: base, depth: 0 }], top = () => stack[stack.length - 1];
+  const twin = () => {
+    const now = top().x, cv = document.createElement('canvas'); cv.width = el.width; cv.height = el.height;
+    const x = cv.getContext('2d'); x.setTransform(now.getTransform());
+    for (const k of ['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'font', 'textAlign', 'textBaseline']) x[k] = now[k];
+    return x;
+  };
+  const stamp = (x, from) => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(from.canvas, 0, 0); x.restore(); };
+  let seed = 1;
+  const lattice = (x, y) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 2147483648 - 1; };
+  const more = {
+    save() { top().depth++; top().x.save(); },
+    restore() {
+      const t = top();
+      if (t.mask && t.depth === 0) {
+        t.x.globalCompositeOperation = 'destination-in'; stamp(t.x, t.mask); stack.pop(); stamp(top().x, t.x);
+        top().depth--; top().x.restore(); return;
+      }
+      t.depth--; t.x.restore();
+    },
+    layer(o, fn) {
+      const x = twin(), scale = Math.hypot(x.getTransform().a, x.getTransform().b);
+      stack.push({ x, depth: 0 }); fn(); stack.pop();
+      const now = top().x; now.save();
+      if (o.filter) now.filter = o.filter.replace(/([\d.]+)px/, (_, n) => n * scale + 'px');
+      stamp(now, x); now.restore();
+    },
+    mask(fn) { const m = twin(); stack.push({ x: m, depth: 0 }); fn(); stack.pop(); stack.push({ x: twin(), depth: 0, mask: m }); },
+    shade(x, y, w, h, fn, samples) {
+      const q = Math.sqrt(samples / (w * h)), nx = Math.max(2, Math.round(w * q)), ny = Math.max(2, Math.round(h * q));
+      const cv = document.createElement('canvas'); cv.width = nx; cv.height = ny;
+      const g = cv.getContext('2d'), im = g.createImageData(nx, ny);
+      for (let j = 0, i = 0; j < ny; j++) for (let k = 0; k < nx; k++, i += 4) {
+        const p = fn(x + (k + .5) / nx * w, y + (j + .5) / ny * h);
+        im.data[i] = p[0] * 255; im.data[i + 1] = p[1] * 255; im.data[i + 2] = p[2] * 255; im.data[i + 3] = (p[3] ?? 1) * 255;
+      }
+      g.putImageData(im, 0, 0);
+      const t = top().x; t.save(); t.imageSmoothingEnabled = true; t.imageSmoothingQuality = 'high'; t.drawImage(cv, x, y, w, h); t.restore();
+    },
+    seed(n) { seed = n % 2147483647 || 1; },
+    random() { return (seed = seed * 16807 % 2147483647) / 2147483647; },
+    noise(x, y) {
+      const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+      return (lattice(i, j) * (1 - a) + lattice(i + 1, j) * a) * (1 - b) + (lattice(i, j + 1) * (1 - a) + lattice(i + 1, j + 1) * a) * b;
+    },
+    lettering() {},
+  };
+  return new Proxy(more, {
+    get(o, k) { if (k in o) return o[k]; const t = top().x, v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set(o, k, v) {
+      if (k === 'font') v = /noto-serif/.test(v) ? v.replace('noto-serif', '"Noto Serif", Georgia, serif') : v.replace(/serif$/, '"Noto Serif Display", "Noto Serif", Georgia, serif');
+      if (k !== 'ornament') top().x[k] = v;
+      return true;
+    },
+  });
+}
+</script>
+<script>
+{
+// ---- The engraving ----
+let dark = false, GROUND, INK, CARMINE, CREAM; // set in dress(). At night the ink is pale, and CREAM, the bare paper in a cut, is dark.
+const by = (day, night) => dark ? night : day;
+const TAU = Math.PI * 2;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const say = (v) => (v === null || v === undefined || v === "" ? "–" : String(v));
+
+function rounded(c, x, y, w, h, r) {
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+// The sheet: a height field of felt marks and tooth, lit from the upper left.
+function paper(c, w, h, inset) {
+  const O = 40;
+  c.fillStyle = GROUND;
+  c.fillRect(-O, -O, w + 2 * O, h + 2 * O);
+  const H = (x, y) => c.noise(x * 0.11, y * 0.11) * 0.9 + c.noise(x * 0.031 + 7, y * 0.034 + 3) * 2.2;
+  c.shade(-O, -O, w + 2 * O, h + 2 * O, (x, y) => {
+    const e = 1.6, a = H(x, y);
+    const n = (a - H(x + e, y)) * 0.9 + (a - H(x, y + e)) * 0.9;
+    const out = Math.max(-x, -y, x - w, y - h, 0);
+    const edge = 1 - smooth(0, 38, out);
+    const lit = 1 - clamp(Math.hypot((x - w * 0.42) / (w * 0.95), (y - h * 0.36) / (h * 0.95)));
+    const v = n * 0.03 + lit * 0.085 - 0.035;
+    const cool = (1 - lit) * 0.035;
+    if (dark) return [0.078 + v * 0.35, 0.082 + v * 0.35, 0.11 + v * 0.4, edge];
+    return [0.94 + v - cool * 1.1, 0.882 + v - cool * 0.5, 0.748 + v * 1.25 + cool * 0.7, edge];
+  }, 9500);
+  // Fibres and flecks of rag, some light and some dark.
+  c.seed(1840);
+  for (const [color, n, l] of [[by("rgba(255,252,238,.4)", "rgba(255,252,238,.05)"), 90, 6], [by("rgba(120,92,48,.16)", "rgba(0,0,0,.3)"), 130, 5]]) {
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = c.random() * (w + 30) - 15, y = c.random() * (h + 30) - 15, a = c.random() * TAU, q = l * (0.3 + c.random());
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + Math.cos(a) * q * 0.5 + c.random() * 2 - 1, y + Math.sin(a) * q * 0.5 + c.random() * 2 - 1, x + Math.cos(a) * q, y + Math.sin(a) * q);
+    }
+    c.strokeStyle = color; c.lineWidth = 0.45; c.stroke();
+  }
+  c.beginPath();
+  for (let i = 0; i < 420; i++) {
+    const x = c.random() * (w + 20) - 10, y = c.random() * (h + 20) - 10, r = 0.2 + c.random() * 0.35;
+    c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU);
+  }
+  c.fillStyle = by("rgba(96,72,38,.26)", "rgba(0,0,0,.35)"); c.fill();
+  plateMark(c, w, h, inset);
+}
+
+// The copper has sunk into the damp sheet: the upper left bevel lies in shade, the lower right one takes the light.
+function plateMark(c, w, h, i) {
+  const r = 21, b = 3.2;
+  c.save();
+  c.beginPath(); rounded(c, i, i, w - 2 * i, h - 2 * i, r);
+  // plate tone: the film that the wiping hand left
+  const tone = c.createLinearGradient(0, 0, w, h);
+  tone.addColorStop(0, "rgba(92,98,118,.075)"); tone.addColorStop(0.45, "rgba(92,98,118,.025)"); tone.addColorStop(1, "rgba(70,80,112,.12)");
+  c.fillStyle = tone; c.fill();
+  c.clip();
+  c.layer({ filter: "blur(2.2px)" }, () => {
+    c.lineWidth = 5;
+    c.strokeStyle = by("rgba(74,56,30,.42)", "rgba(0,0,0,.5)");
+    c.beginPath(); rounded(c, i - 1, i - 1, w - 2 * i + 8, h - 2 * i + 8, r); c.stroke();
+  });
+  c.restore();
+  const g = c.createLinearGradient(i, i, w - i, h - i);
+  g.addColorStop(0, by("rgba(88,66,36,.62)", "rgba(0,0,0,.7)")); g.addColorStop(0.42, by("rgba(120,94,56,.28)", "rgba(0,0,0,.3)")); g.addColorStop(0.58, by("rgba(255,253,242,.55)", "rgba(200,205,230,.12)")); g.addColorStop(1, by("rgba(255,254,246,1)", "rgba(200,205,230,.3)"));
+  c.lineWidth = 1; c.strokeStyle = g;
+  c.beginPath(); rounded(c, i, i, w - 2 * i, h - 2 * i, r); c.stroke();
+  const g2 = c.createLinearGradient(i, i, w - i, h - i);
+  g2.addColorStop(0, by("rgba(255,253,240,.75)", "rgba(200,205,230,.2)")); g2.addColorStop(0.45, by("rgba(255,253,240,.2)", "rgba(200,205,230,.06)")); g2.addColorStop(0.6, by("rgba(98,76,44,.2)", "rgba(0,0,0,.2)")); g2.addColorStop(1, by("rgba(88,66,36,.5)", "rgba(0,0,0,.6)"));
+  c.lineWidth = 0.8; c.strokeStyle = g2;
+  c.beginPath(); rounded(c, i + b, i + b, w - 2 * i - 2 * b, h - 2 * i - 2 * b, r - b); c.stroke();
+}
+
+// A line that swells and dies: points [x, y, width], through a Catmull-Rom curve.
+function ribbon(c, p, n = 9) {
+  const L = [], R = [], m = p.length;
+  const at = (k, i, t) => {
+    const a = p[Math.max(0, i - 1)][k], b = p[i][k], d = p[Math.min(m - 1, i + 1)][k], e = p[Math.min(m - 1, i + 2)][k];
+    return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t);
+  };
+  const S = [];
+  for (let i = 0; i < m - 1; i++) for (let j = 0; j < n; j++) S.push([at(0, i, j / n), at(1, i, j / n), at(2, i, j / n)]);
+  S.push(p[m - 1]);
+  S.forEach((s, i) => {
+    const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, q = Math.max(0.01, s[2]) / 2;
+    L.push([s[0] - dy / l * q, s[1] + dx / l * q]); R.push([s[0] + dy / l * q, s[1] - dx / l * q]);
+  });
+  L.concat(R.reverse()).forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+  c.closePath();
+}
+
+// Ink stands up from the sheet: a thread of light at its upper left, of shade at its lower right.
+function raised(c, paint, s = 0.6) {
+  c.save(); c.translate(s, s); paint(by("rgba(84,62,30,.38)", "rgba(0,0,0,.6)")); c.restore();
+  c.save(); c.translate(-s, -s); paint(by("rgba(255,254,244,.85)", "rgba(255,255,255,.1)")); c.restore();
+  paint(null);
+}
+
+const CLEF = [[0.12, 0.5, 0.05], [-0.34, 0.3, 0.12], [-0.42, -0.22, 0.2], [0.05, -0.72, 0.32], [0.72, -0.6, 0.4], [1.1, -0.02, 0.34], [0.85, 0.68, 0.2], [0.2, 1.03, 0.13], [-0.6, 0.88, 0.2],
+  [-1.25, 0.25, 0.34], [-1.36, -0.62, 0.46], [-0.88, -1.5, 0.5], [-0.12, -2.25, 0.46], [0.46, -3.0, 0.4], [0.66, -3.75, 0.27], [0.5, -4.4, 0.12], [0.24, -4.55, 0.09], [-0.06, -4.1, 0.17], [-0.17, -3.3, 0.21],
+  [-0.06, -2.3, 0.18], [0.14, -1.1, 0.15], [0.36, 0.2, 0.14], [0.54, 1.3, 0.14], [0.52, 2.05, 0.14], [0.2, 2.5, 0.13], [-0.25, 2.55, 0.12], [-0.62, 2.28, 0.1]];
+function clef(c, x, g, sp) {
+  raised(c, (col) => {
+    c.fillStyle = col || INK;
+    c.beginPath(); ribbon(c, CLEF.map((p) => [x + p[0] * sp, g + p[1] * sp, p[2] * sp])); c.fill();
+    c.beginPath(); c.arc(x - 0.4 * sp, g + 2.02 * sp, 0.37 * sp, 0, TAU); c.fill();
+  }, 0.5);
+}
+
+function head(c, x, y, sp) {
+  c.save(); c.translate(x, y); c.rotate(-0.38);
+  c.beginPath(); c.ellipse(0, 0, 0.67 * sp, 0.46 * sp, 0, 0, TAU); c.fill();
+  c.restore();
+}
+function note(c, x, y, sp, up, len = 3.5) {
+  raised(c, (col) => {
+    c.fillStyle = col || INK; c.strokeStyle = col || INK;
+    head(c, x, y, sp);
+    const q = Math.max(0.95, sp * 0.115), sx = up ? x + 0.6 * sp - q / 2 : x - 0.6 * sp + q / 2;
+    c.lineWidth = q; c.lineCap = "butt";
+    c.beginPath(); c.moveTo(sx, y + (up ? -0.12 : 0.12) * sp); c.lineTo(sx, y + (up ? -len : len) * sp); c.stroke();
+  }, 0.5);
+  // the wet shine that dried on the head
+  c.save(); c.translate(x - sp * 0.12, y - sp * 0.14); c.rotate(-0.38);
+  c.beginPath(); c.ellipse(0, 0, 0.36 * sp, 0.09 * sp, 0, 0, TAU);
+  c.fillStyle = by("rgba(190,200,225,.3)", "rgba(255,255,255,.55)"); c.fill(); c.restore();
+}
+
+// A small carmine pointer, as printers set one before a line: this part turns when it is pressed.
+function mark(c, x, y, s, turn = 0) {
+  c.save(); c.translate(x, y); c.rotate(turn);
+  c.beginPath();
+  c.moveTo(-s * 0.75, -s); c.quadraticCurveTo(s * 0.1, -s * 0.35, s, 0);
+  c.quadraticCurveTo(s * 0.1, s * 0.35, -s * 0.75, s); c.quadraticCurveTo(-s * 0.15, 0, -s * 0.75, -s);
+  c.fillStyle = CARMINE; c.fill();
+  c.restore();
+}
+
+// Fat-face figures as the punch cutter drew them, 100 high: heavy flanks, hairline turns, round drops. No font has them, so they are cut here.
+const SIX = "M33 101 C12 101 0 82 0 51 C0 20 14 -1 38 -1 C52 -1 62 8 62 20 C62 28 57 33 50 33 C43 33 38 28 38 21.5 C38 15 42 10.5 48 9.5 C46 5 42 3 38 3 C28 3 23.5 18 23.5 44 C28 39 33 37 39 37 C55 37 66 49 66 68 C66 88 53 101 33 101 Z M33 97 C40 97 43 88 43 68 C43 50 40 42 34 42 C27 42 23.5 50 23.5 68 C23.5 88 26 97 33 97 Z";
+const DIGITS = {
+  0: [66, "M33 -1 C55 -1 66 20 66 50 C66 80 55 101 33 101 C11 101 0 80 0 50 C0 20 11 -1 33 -1 Z M33 3 C26 3 23 18 23 50 C23 82 26 97 33 97 C40 97 43 82 43 50 C43 18 40 3 33 3 Z"],
+  1: [47, "M35 0 L35 90 C35 95 37 96 41 96 L47 96 L47 100 L1 100 L1 96 L7 96 C11 96 13 95 13 90 L13 22 C13 16 11 15 7 15.5 L0 17 L0 13 C12 11 21 7 28 0 Z"],
+  2: [64, "M2 28 C2 10 15 -1 33 -1 C52 -1 64 10 64 28 C64 46 48 55 32 66 C22 73 14 78 10 84 C18 77 27 77 37 80.5 C47 84 55 85 58 70 L62 70 C62 90 56 101 43 101 C31 101 24 92 14 92 C8 92 6 95 5 100 L1 100 C1 84 8 75 20 64 C32 53 40 45 40 28 C40 12 37 3 29 3 C21 3 15 6 13 11 C22 12 27 18 27 26 C27 34 21 39.5 14 39.5 C6 39.5 2 35 2 28 Z"],
+  3: [64, "M3 24 C3 8 16 -1 32 -1 C49 -1 60 9 60 24 C60 37 51 45 40 48 C54 50 64 59 64 74 C64 91 51 101 32 101 C14 101 1 92 1 77 C1 69 6 64 13.5 64 C21 64 26 69 26 76 C26 83 21 88 14 89 C17 94 23 97 30 97 C37 97 40 90 40 74 C40 58 36 50 27 50 L21 50 L21 46 L27 46 C34 46 37 39 37 24 C37 9 35 3 29 3 C23 3 17 5 15 10 C22 11 27 16 27 23 C27 30 21 35.5 14.5 35.5 C7 35.5 3 31 3 24 Z"],
+  4: [67, "M40 0 L54 0 L54 68 L67 68 L67 73 L54 73 L54 91 C54 95 56 96 60 96 L65 96 L65 100 L21 100 L21 96 L26 96 C30 96 32 95 32 91 L32 73 L0 73 L0 69 Z M32 21 L5 68 L32 68 Z"],
+  5: [64, "M9 0 C22 5 39 5 55 0 C55 14 46 22 32 22 C23 22 16 20 12 18 L12 45 C17 39 25 35 34 35 C52 35 64 48 64 67 C64 88 51 101 31 101 C13 101 1 92 1 77 C1 69 6 64 13.5 64 C21 64 26 69 26 76 C26 83 21 88 14 89 C17 94 23 97 29 97 C37 97 40 87 40 67 C40 48 37 39 29 39 C21 39 15 44 12 51 L8 51 Z"],
+  6: [66, SIX],
+  7: [63, "M0 36 L0 0 L4 0 C5 3 7 4 10 3 C15 1 19 -1 25 -1 C34 -1 40 5 48 5 C53 5 57 4 59 0 L63 0 C63 22 57 32 50 45 C43 58 42 72 42 84 C42 95 38 101 29 101 C20 101 15 95 15 86 C15 68 28 52 42 38 C49 31 55 24 57 16 C52 22 47 23 41 23 C32 23 26 16 18 16 C10 16 5 24 4 36 Z"],
+  8: [64, "M32 -1 C49 -1 60 8 60 23 C60 33 54 40 45 45 C57 50 64 60 64 73 C64 91 51 101 32 101 C13 101 0 92 0 76 C0 64 8 56 18 51 C8 46 4 37 4 26 C4 9 15 -1 32 -1 Z M33 3 C26 3 22 9 22 18 C22 29 27 36 38 41 C41 38 43 32 43 23 C43 10 40 3 33 3 Z M24 54 C19 59 17 66 17 75 C17 89 22 97 32 97 C41 97 46 92 46 84 C46 72 38 62 24 54 Z"],
+  9: [66, SIX.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a, b) => (66 - a) + " " + (100 - b))],
+  "–": [54, "M0 45 L54 45 L54 57 L0 57 Z"],
+};
+// The figures of a number as 1 path, on the baseline.
+function cutFigures(text, x, base, cap) {
+  const k = cap / 100;
+  let at = 0, path = "";
+  for (const ch of text) {
+    const g = DIGITS[ch] || DIGITS["–"], o = at;
+    path += g[1].replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, a, b) => (x + (+a + o) * k).toFixed(2) + " " + (base + (b - 100) * k).toFixed(2)) + " ";
+    at += g[0] + 6;
+  }
+  return { path: new Path2D(path), w: (at - 6) * k };
+}
+const widthOf = (text) => [...text].reduce((n, ch) => n + (DIGITS[ch] || DIGITS["–"])[0] + 6, -6) / 100;
+
+const MELODY = [2, 4, 5, 7, 6, 3];
+function timeSig(c, d, x, top, sp) {
+  [[say(d.beats), top + 1.93 * sp], [say(d.unit), top + 3.93 * sp]].forEach(([t, base]) => {
+    const cap = sp * 1.86, tw = widthOf(t) * cap * 1.12;
+    c.save(); c.translate(x - tw / 2, base); c.scale(1.12, 1);
+    const f = cutFigures(t, 0, 0, cap).path;
+    c.lineJoin = "round"; c.strokeStyle = by("rgba(243,233,208,.95)", "rgba(20,21,28,.95)"); c.lineWidth = 2; c.stroke(f);
+    c.fillStyle = INK; c.fill(f, "evenodd"); c.strokeStyle = INK; c.lineWidth = 0.35; c.stroke(f);
+    c.restore();
+    c.lettering(t, x - tw / 2, base - cap, tw, cap);
+  });
+  mark(c, x, top - Math.max(5.6, 0.62 * sp), Math.max(3.4, sp * 0.4), Math.PI / 2);
+}
+function staveLines(c, x0, x1, top, sp) {
+  c.lineCap = "butt";
+  for (const [o, col, q] of [[0.6, by("rgba(255,254,244,.7)", "rgba(0,0,0,.6)"), 0.7], [0, by("rgba(18,21,31,.86)", "rgba(234,223,196,.7)"), 0.75]]) {
+    c.beginPath();
+    for (let i = 0; i < 5; i++) { c.moveTo(x0, top + i * sp + o); c.lineTo(x1, top + i * sp + o); }
+    c.strokeStyle = col; c.lineWidth = q; c.stroke();
+  }
+}
+// Swelled rules, cut with 1 burin: a fan with 1 ray for each beat of 3 seconds.
+function fan(c, d, cx, cy, rx, ry, pivot) {
+  const rays = d.bpm ? d.bpm / 20 : 0;
+  c.beginPath();
+  for (let y = cy - ry; y <= cy + ry; y += 2.7) {
+    const v = (y - cy) / ry, half = rx * Math.sqrt(Math.max(0, 1 - v * v));
+    if (half < 8) continue;
+    const N = 74, up = [], dn = [];
+    for (let i = 0; i <= N; i++) {
+      const x = cx - half + 2 * half * i / N, u = (x - cx) / rx;
+      const fade = Math.pow(clamp(1 - u * u - v * v), 0.7);
+      const th = Math.atan2(x - cx, pivot - y) / 0.95;
+      const s = rays ? Math.pow(0.5 + 0.5 * Math.cos(th * rays * Math.PI), 2.2) : 0.12;
+      const t = fade * (0.09 + 0.95 * s);
+      up.push([x, y - t]); dn.push([x, y + t]);
+    }
+    up.concat(dn.reverse()).forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+    c.closePath();
+  }
+  c.fillStyle = by("rgba(46,60,100,.46)", "rgba(132,150,205,.34)"); c.fill();
+}
+
+// The metronome mark. cap: the height of its figures. Centered on cx, or from x with left; bare: without the note.
+function figure(c, d, cx, base, cap, maxW, { left, bare } = {}) {
+  const text = say(d.bpm), lead = bare ? 0 : 0.88;
+  cap = Math.min(cap, maxW / (widthOf(text) + lead + 0.09));
+  const all = (widthOf(text) + lead) * cap, x0 = left ? cx : cx - all / 2, x = x0 + cap * lead;
+  const { path: f, w: tw } = cutFigures(text, x, base, cap);
+  const depth = cap * 0.09;
+  c.save();
+  c.lineJoin = "round";
+  // clean paper around the figure
+  c.layer({ filter: "blur(" + (cap * 0.05).toFixed(1) + "px)" }, () => {
+    c.strokeStyle = by("rgba(246,236,211,.9)", "rgba(20,21,28,.9)"); c.lineWidth = cap * 0.17; c.translate(depth / 2, depth / 2); c.stroke(f);
+  });
+  // the drop shade, in ruled lines
+  c.save();
+  c.mask(() => {
+    c.fillStyle = "#000";
+    for (let i = 0.6; i <= depth; i += 0.7) { c.save(); c.translate(i, i * 0.85); c.fill(f, "evenodd"); c.restore(); }
+  });
+  c.beginPath();
+  const step = Math.max(1.5, cap * 0.0175);
+  for (let y = base - cap * 1.05; y < base + depth + 3; y += step) { c.moveTo(x - 4, y); c.lineTo(x + tw + depth + 4, y); }
+  c.strokeStyle = by("rgba(18,21,31,.95)", "rgba(234,223,196,.5)"); c.lineWidth = step * 0.5; c.stroke();
+  c.restore();
+  c.strokeStyle = CREAM; c.lineWidth = Math.max(1.6, cap * 0.024); c.stroke(f);
+  const g = c.createLinearGradient(x, base - cap, x + tw * 0.35, base);
+  g.addColorStop(0, by("#303A5C", "#FFF8E6")); g.addColorStop(0.4, by("#171B2A", "#EADFC4")); g.addColorStop(1, by("#080A12", "#C9B98F"));
+  c.fillStyle = g; c.fill(f, "evenodd");
+  // the cut inline, and in the heart of each stroke the burin's ruling, open at the lit side
+  const q = cap * 0.03, cut = Math.max(0.9, cap * 0.0125);
+  c.save(); c.clip(f, "evenodd");
+  if (cap > 40) {
+    c.beginPath();
+    for (let y = base - cap; y < base; y += step * 1.15) {
+      const v = (y - base + cap) / cap, t = 0.62 * step * Math.pow(1 - v, 1.5);
+      if (t > 0.08) c.rect(x, y, tw, t);
+    }
+    c.fillStyle = by("rgba(214,220,238,.34)", "rgba(20,21,28,.3)"); c.fill();
+  }
+  c.strokeStyle = INK; c.lineWidth = q * 2 + cut * 3.4; c.stroke(f);
+  c.strokeStyle = CREAM; c.lineWidth = q * 2 + cut * 2; c.stroke(f);
+  c.strokeStyle = by("#0C0E17", "#FFF8E6"); c.lineWidth = q * 2; c.stroke(f);
+  c.restore();
+  c.lettering(text, x, base - cap, tw, cap);
+  // the quarter note and its sign of equality
+  if (!bare) {
+    const sp = cap * 0.265;
+    note(c, x0 + sp * 0.72, base - sp * 0.46, sp, true, 2.95);
+    raised(c, (col) => {
+      c.fillStyle = col || INK;
+      const ex = x0 + cap * 0.47, ew = cap * 0.26, eh = Math.max(1.6, cap * 0.034);
+      c.fillRect(ex, base - cap * 0.37, ew, eh); c.fillRect(ex, base - cap * 0.25, ew, eh);
+    }, 0.5);
+  }
+  c.restore();
+}
+
+// The tempo name, bold italic, with its small carmine mark for the next one.
+function heading(c, d, x, base, size, maxW, left) {
+  const text = say(d.name), font = () => { c.font = "italic 700 " + size.toFixed(1) + "px serif"; return c.measureText(text).width; };
+  if (!d.name) {
+    // no name yet: the engraver's swelled rule holds its place
+    const l = size * 3.8, a = left ? x + size * 0.55 : x - l / 2, y = base - size * 0.3;
+    c.beginPath(); ribbon(c, [[a, y, 0.5], [a + l * 0.25, y, size * 0.07], [a + l / 2, y, size * 0.36], [a + l * 0.75, y, size * 0.07], [a + l, y, 0.5]]);
+    c.fillStyle = INK; c.fill();
+    mark(c, a - size * 0.42, y, size * 0.27);
+    return;
+  }
+  c.save();
+  c.textBaseline = "alphabetic"; c.textAlign = "left";
+  let tw = font();
+  const room = (maxW - size * 0.55) / 1.13;
+  if (tw > room) { size *= room / tw; tw = font(); }
+  const m = size * 0.55, x0 = left ? x + m : x - tw / 2 + m * 0.2;
+  c.ornament = true;
+  c.fillStyle = by("rgba(255,254,244,.9)", "rgba(0,0,0,.6)"); c.fillText(text, x0 - 0.6, base - 0.6);
+  c.fillStyle = by("rgba(84,62,30,.35)", "rgba(0,0,0,.6)"); c.fillText(text, x0 + 0.7, base + 0.7);
+  c.ornament = false;
+  c.fillStyle = INK; c.fillText(text, x0, base);
+  c.restore();
+  mark(c, x0 - m * 0.72, base - size * 0.25, Math.max(3.6, size * 0.17));
+}
+
+// A rosette of engine-turned lines in carmine, with sign and next tempo cut out of its heart.
+function medal(c, cx, cy, r, plus, value, icon) {
+  const on = value !== null && value !== undefined;
+  const ink = on ? CARMINE : by("#B9908A", "#6E4A4E");
+  c.save();
+  c.translate(cx, cy);
+  c.beginPath(); c.arc(0, 0, r + 0.5, 0, TAU); c.fillStyle = by("rgba(250,243,224,.8)", "rgba(0,0,0,.35)"); c.fill();
+  c.strokeStyle = ink; c.lineWidth = 0.55;
+  const lobes = 24, i0 = r * 0.76;
+  c.beginPath();
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i <= 192; i++) {
+      const a = i / 192 * TAU, q = i0 + (r - 0.6 - i0) * (0.5 + 0.5 * Math.cos(a * lobes / 2 + k * Math.PI / 2));
+      if (i) c.lineTo(Math.cos(a) * q, Math.sin(a) * q); else c.moveTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+  }
+  c.stroke();
+  c.lineWidth = 0.8; c.beginPath(); c.arc(0, 0, r - 0.4, 0, TAU); c.stroke();
+  // the heart: solid ink, raised, lit from the upper left
+  const g = c.createRadialGradient(-r * 0.3, -r * 0.4, 1, 0, 0, r * 0.85);
+  if (on) { g.addColorStop(0, "#C22C3E"); g.addColorStop(0.55, "#A3182B"); g.addColorStop(1, "#78101F"); }
+  else { g.addColorStop(0, by("#EADAC4", "#2A2328")); g.addColorStop(1, by("#DDC8B2", "#221D22")); }
+  c.beginPath(); c.arc(0, 0, r * 0.8, 0, TAU); c.fillStyle = g; c.fill();
+  c.strokeStyle = on ? "rgba(255,240,220,.75)" : "rgba(130,60,56,.5)"; c.lineWidth = 0.6;
+  c.beginPath(); c.arc(0, 0, r * 0.73, 0, TAU); c.stroke();
+  if (icon) { icon(c, r); c.restore(); return; }
+  const y = on ? -r * 0.27 : 0, s = on ? r * 0.27 : r * 0.36, t = on ? 2.3 : 2.6;
+  c.fillStyle = on ? "#FFF6E2" : by("#7E3A3A", "#A8787A");
+  c.fillRect(-s, y - t / 2, 2 * s, t);
+  if (plus) c.fillRect(-t / 2, y - s, t, 2 * s);
+  if (on) {
+    c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.font = "700 " + Math.max(13, r * 0.55).toFixed(1) + "px noto-serif";
+    c.fillText(String(value), 0, r * 0.47);
+  }
+  c.restore();
+}
+
+
+// ---- What the app adds, in the same hand ----
+function restSign(c, x, top, sp) { // a silent beat: the crotchet rest
+  const m = top + 2 * sp;
+  raised(c, col => {
+    c.fillStyle = col || INK;
+    c.beginPath(); ribbon(c, [[-.32, -1.45, .08], [.05, -.95, .3], [.3, -.5, .5], [-.12, 0, .56], [.02, .38, .34], [.45, .98, .08]].map(p => [x + p[0] * sp, m + p[1] * sp, p[2] * sp])); c.fill();
+    c.beginPath(); ribbon(c, [[.45, .98, .06], [-.02, .7, .34], [-.4, .92, .42], [-.28, 1.3, .24], [.06, 1.62, .04]].map(p => [x + p[0] * sp, m + p[1] * sp, p[2] * sp])); c.fill();
+  }, .5);
+}
+function accentSign(c, x, y, s) {
+  c.beginPath(); c.moveTo(x - s, y - s * .52); c.lineTo(x + s, y); c.lineTo(x - s, y + s * .52); c.lineTo(x - s, y + s * .3); c.lineTo(x + s * .42, y); c.lineTo(x - s, y - s * .3); c.closePath();
+  c.fillStyle = CARMINE; c.fill();
+}
+// Where each note stands. sub: -1 a whole note for 4 beats, 0 a half note for 2, 1 quarters, 2 eighths, 3 triplets, 4 sixteenths.
+// A long note never crosses the bar line: what is left at the end gets a shorter one (3 beats: a dotted half).
+const spanOf = (i, n, sub) => { const long = sub < 0 ? 4 : sub ? 1 : 2; return i % long ? 0 : Math.min(long, n - i); };
+const cellOf = (g, n) => (g.x1 - 2 - g.x0 - 7.6 * g.sp) / n;
+function spotOf(g, n, sub, i, j) {
+  const cell = cellOf(g, n), m = Math.max(1, sub), gap = cell * .86 / m, ns = Math.min(g.sp, gap / 1.45), s = MELODY[i % 6], up = s < 4;
+  return { x: g.x0 + 7.6 * g.sp + cell * (i + .5) + (j - (m - 1) / 2) * gap, y: g.top + 4 * g.sp - s * g.sp / 2, ns, up, len: Math.max(3.4 * ns, 2.7 * g.sp) };
+}
+function hollowHead(c, x, y, sp) {
+  c.save(); c.translate(x, y); c.rotate(-.38);
+  c.beginPath(); c.ellipse(0, 0, .7 * sp, .48 * sp, 0, 0, TAU); c.ellipse(0, 0, .56 * sp, .23 * sp, -.18, 0, TAU); c.fill('evenodd');
+  c.restore();
+}
+function wholeHead(c, x, y, sp) {
+  c.save(); c.translate(x, y);
+  c.beginPath(); c.ellipse(0, 0, .88 * sp, .5 * sp, 0, 0, TAU); c.ellipse(0, 0, .43 * sp, .3 * sp, .75, 0, TAU); c.fill('evenodd');
+  c.restore();
+}
+function longNote(c, p, span, sp, line) { // 4 beats, 3 beats or 2 beats
+  if (span === 4) return wholeHead(c, p.x, p.y, sp);
+  hollowHead(c, p.x, p.y, sp); stem(c, p);
+  if (span === 3) { c.beginPath(); c.arc(p.x + 1.35 * sp, p.y - (line ? .5 * sp : 0), .2 * sp, 0, TAU); c.fill(); }
+}
+const onLine = i => MELODY[i % 6] % 2 === 0;
+function stem(c, p) {
+  const q = Math.max(.95, p.ns * .115);
+  c.fillRect(p.up ? p.x + .6 * p.ns - q : p.x - .6 * p.ns, p.up ? p.y - p.len : p.y, q, p.len);
+}
+function beatNotes(c, g, n, sub, i) {
+  const m = Math.max(1, sub), P = Array.from({ length: m }, (_, j) => spotOf(g, n, sub, i, j)), { up, y, ns, len } = P[0];
+  const span = spanOf(i, n, sub);
+  if (span > 1) { raised(c, col => { c.fillStyle = col || INK; longNote(c, P[0], span, ns, onLine(i)); }, .5); return; }
+  P.forEach(p => note(c, p.x, y, ns, up, len / ns));
+  if (m === 1) return;
+  const q = Math.max(.95, ns * .115), o = up ? .6 * ns - q : -.6 * ns, a = P[0].x + o, b = P[m - 1].x + o + q, t = Math.max(2.6, ns * .48), e = up ? y - len : y + len - t, back = up ? 1 : -1;
+  c.fillStyle = INK; c.fillRect(a, e, b - a, t); if (m === 4) c.fillRect(a, e + back * t * 1.65, b - a, t);
+  if (m === 3) { c.font = 'italic 700 13px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('3', (a + b) / 2, up ? e - 4 : e + t + 12); }
+}
+function music(c, d, g) {
+  staveLines(c, g.x0, g.x1, g.top, g.sp);
+  c.fillStyle = INK; c.fillRect(g.x0 - .5, g.top - .4, 1.1, 4 * g.sp + .8); c.fillRect(g.x1 - .6, g.top - .4, 1.1, 4 * g.sp + .8);
+  clef(c, g.x0 + 2.35 * g.sp, g.top + 3 * g.sp, g.sp);
+  timeSig(c, d, g.x0 + 5.3 * g.sp, g.top, g.sp);
+  d.acc.forEach((v, i) => {
+    if (!spanOf(i, d.beats, d.sub)) return;
+    const p = spotOf(g, d.beats, 1, i, 0);
+    if (v) beatNotes(c, g, d.beats, d.sub, i); else restSign(c, p.x, g.top, g.sp);
+    if (v === 2) accentSign(c, spotOf(g, d.beats, d.sub, i, 0).x, p.up ? g.top + 5.1 * g.sp : g.top - 1.1 * g.sp, g.sp * .62); // on the side of the head, clear of beams
+  });
+}
+const LO = 30, HI = 240, along = v => (v - LO) / (HI - LO);
+function ruler(c, bpm, x0, x1, y) { // the scale of a metronome, laid flat
+  const at = v => x0 + (x1 - x0) * along(v);
+  c.beginPath(); ribbon(c, [[x0, y, .3], [x0 + 30, y, 1.5], [(x0 + x1) / 2, y, 1.7], [x1 - 30, y, 1.5], [x1, y, .3]]); c.fillStyle = INK; c.fill();
+  c.beginPath();
+  for (let v = 30; v <= 240; v += 5) { const l = v % 20 ? (v % 10 ? 4 : 7) : 11; c.moveTo(at(v), y); c.lineTo(at(v), y - l); }
+  c.strokeStyle = by('rgba(18,21,31,.82)', 'rgba(234,223,196,.8)'); c.lineWidth = .8; c.stroke();
+  c.font = '600 13px noto-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = INK;
+  for (let v = 40; v <= 240; v += 40) c.fillText(v, Math.min(at(v), x1 - 8), y + 19);
+  const x = at(bpm);
+  c.beginPath(); c.moveTo(x, y + 6); c.quadraticCurveTo(x + 2, y - 8, x + 8.5, y - 17); c.quadraticCurveTo(x, y - 13, x - 8.5, y - 17); c.quadraticCurveTo(x - 2, y - 8, x, y + 6);
+  c.strokeStyle = CREAM; c.lineWidth = 3; c.stroke(); c.fillStyle = CARMINE; c.fill();
+}
+const playIcon = on => (c, r) => {
+  c.fillStyle = c.strokeStyle = '#FFF6E2'; c.lineJoin = 'round'; c.lineWidth = r * .06; c.beginPath();
+  if (on) { c.rect(-r * .27, -r * .32, r * .18, r * .64); c.rect(r * .09, -r * .32, r * .18, r * .64); }
+  else { c.moveTo(-r * .2, -r * .35); c.lineTo(r * .4, 0); c.lineTo(-r * .2, r * .35); c.closePath(); }
+  c.fill(); c.stroke();
+};
+const VALUES = [-1, 0, 1, 2, 3, 4], WORDS = ['whole', 'half', 'quarter', 'eighths', 'triplets', '16ths'];
+function values(c, sub, x, y, w, on) { // a key for each note value, the chosen one framed
+  const n = Math.max(1, sub), sp = 7, gap = n === 4 ? 10 : 13.5, a0 = x - (n - 1) * gap / 2 - 2;
+  c.beginPath(); rounded(c, x - w / 2 + 3, y - 33, w - 6, 72, 13);
+  c.fillStyle = on ? by('rgba(252,246,230,.95)', 'rgba(224,72,90,.16)') : by('rgba(250,243,224,.4)', 'rgba(255,255,255,.04)'); c.fill();
+  c.strokeStyle = on ? CARMINE : by('rgba(163,24,43,.38)', 'rgba(224,72,90,.4)'); c.lineWidth = on ? 2.2 : 1; c.stroke();
+  if (sub < 0) raised(c, col => { c.fillStyle = col || INK; wholeHead(c, x, y + 2, sp + 1.6); }, .5);
+  else if (sub === 0) raised(c, col => { c.fillStyle = col || INK; hollowHead(c, x - 2, y + 8, sp + .8); stem(c, { x: x - 2, y: y + 8, ns: sp + .8, up: true, len: 3.2 * sp }); }, .5);
+  else for (let i = 0; i < n; i++) note(c, a0 + i * gap, y + 8, sp, true, 3.3);
+  if (n > 1) {
+    const a = a0 + .6 * sp - .95, b = a + (n - 1) * gap + .95, t = y + 8 - 3.3 * sp;
+    c.fillStyle = INK; c.fillRect(a, t, b - a, 3); if (n === 4) c.fillRect(a, t + 5, b - a, 3);
+    if (n === 3) { c.font = 'italic 700 13px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('3', (a + b) / 2, t - 2.5); }
+  }
+  c.font = 'italic 700 13px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = on ? CARMINE : INK; c.fillText(WORDS[sub + 1], x, y + 30, w - 15);
+}
+function plaque(c, text, x, y, w, h) {
+  c.beginPath(); rounded(c, x, y, w, h, h / 2); c.fillStyle = by('rgba(250,243,224,.75)', 'rgba(255,255,255,.05)'); c.fill();
+  c.strokeStyle = CARMINE; c.lineWidth = 1.5; c.stroke();
+  c.beginPath(); rounded(c, x + 3, y + 3, w - 6, h - 6, h / 2 - 3); c.lineWidth = .6; c.stroke();
+  c.font = 'italic 700 18px serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = CARMINE; c.fillText(text, x + w / 2, y + h / 2 + 6, w - 20);
+}
+const SIGNS = {
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3A7 7 0 0 0 21 12.8Z',
+  sun: 'M16.5 12A4.5 4.5 0 1 1 7.5 12A4.5 4.5 0 1 1 16.5 12ZM12 1V3.5M12 20.5V23M1 12H3.5M20.5 12H23M4.2 4.2L6 6M18 18L19.8 19.8M4.2 19.8L6 18M18 6L19.8 4.2',
+  open: 'M3 9V3H9ZM15 3H21V9ZM21 15V21H15ZM9 21H3V15Z', close: 'M9 3V9H3ZM21 9H15V3ZM15 21V15H21ZM3 15H9V21Z',
+};
+function sign(c, id, x, y) { // the two small signs in the upper corners
+  const p = new Path2D(SIGNS[id]);
+  c.save(); c.translate(x - 12, y - 12); c.fillStyle = c.strokeStyle = CARMINE; c.lineWidth = 1.6; c.lineCap = c.lineJoin = 'round'; c.fill(p); c.stroke(p); c.restore();
+}
+
+// ---- State ----
+const $ = i => document.getElementById(i), KEY = 'metronome-partition', MAXB = 8;
+const NAMES = [[40, 'Largo'], [60, 'Larghetto'], [66, 'Adagio'], [76, 'Andante'], [108, 'Moderato'], [120, 'Allegro'], [168, 'Presto'], [200, 'Prestissimo']];
+const nameOf = v => (NAMES.filter(n => v >= n[0]).pop() || NAMES[0])[1];
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+let S = { bpm: 76, acc: [2, 1, 1, 1], sub: 1, v: 2 };
+const take = o => {
+  if (!o || !Array.isArray(o.acc) || !o.acc.length || !(o.bpm >= LO && o.bpm <= HI)) return;
+  // Before version 2 a plain tap could silence a beat by accident: those beats sound again.
+  S = { bpm: Math.round(o.bpm), acc: o.acc.slice(0, MAXB).map(a => a === 2 || (a === 0 && o.v === 2) ? a : 1), sub: clamp((o.sub ?? 1) | 0, -1, 4), v: 2 };
+};
+try { take(JSON.parse(localStorage.getItem(KEY))); } catch {}
+
+// ---- Day and night: as the system has it, until the sign in the corner is pressed ----
+function dress() {
+  [GROUND, INK, CARMINE, CREAM] = dark ? ['#14151C', '#EADFC4', '#E0485A', '#14151C'] : ['#ECDDBA', '#12151F', '#A3182B', '#F8EFD8'];
+  document.documentElement.classList.toggle('dark', dark);
+  document.querySelector('meta[name=theme-color]').content = GROUND;
+  $('theme').setAttribute('aria-pressed', dark);
+}
+dark = matchMedia('(prefers-color-scheme:dark)').matches;
+try { dark = JSON.parse(localStorage.getItem(KEY + '-dark')) ?? dark; } catch {}
+dress();
+
+// ---- Settings in the address: #bpm-120-beats-3-notes-triplets-accents-1-3-silent-2 ----
+// Only letters, digits and hyphens, so a link survives any app. ?bpm=120&beats=3&notes=triplets&accents=1,3 is read as well.
+const IN_LINK = ['whole', 'half', 'quarter', 'eighths', 'triplets', 'sixteenths'], KEYS = ['bpm', 'beats', 'notes', 'accents', 'silent'];
+function toLink() {
+  const which = v => S.acc.flatMap((a, i) => a === v ? [i + 1] : []).join('-');
+  return `#bpm-${S.bpm}-beats-${S.acc.length}-notes-${IN_LINK[S.sub + 1]}-accents-${which(2) || 'none'}` + (which(0) ? `-silent-${which(0)}` : '');
+}
+function fromLink(text) { // what a link leaves out gets the usual value: 76, 4 beats, quarters, an accent on beat 1
+  const got = {}; let key = null;
+  for (const word of text.toLowerCase().split(/[^a-z0-9]+/)) { if (KEYS.includes(word)) got[key = word] = []; else if (key && word) got[key].push(word); }
+  if (!Object.keys(got).length) return false;
+  const num = (k, or, lo, hi) => { const v = parseInt(got[k]?.[0], 10); return Number.isFinite(v) ? clamp(v, lo, hi) : or; };
+  const beats = num('beats', 4, 1, MAXB), on = (got.accents ?? ['1']).map(Number), off = (got.silent ?? []).map(Number), note = IN_LINK.indexOf(got.notes?.[0]);
+  S = { bpm: num('bpm', 76, LO, HI), acc: Array.from({ length: beats }, (_, i) => off.includes(i + 1) ? 0 : on.includes(i + 1) ? 2 : 1), sub: note < 0 ? 1 : note - 1, v: 2 };
+  return true;
+}
+let linkTimer = 0;
+const writeLink = () => { clearTimeout(linkTimer); linkTimer = setTimeout(() => { const l = toLink(); if (location.hash !== l) try { location.replace(l); } catch {} }, 300); };
+addEventListener('hashchange', () => { if (location.hash !== toLink() && fromLink(location.hash)) show(true); });
+
+// ---- Layout: 1 sheet that fits any screen, in units of a 390 wide page ----
+const page = $('page'), cvs = [0, 1, 2, 3].map(i => $('c' + i)), pens = cvs.map(inkCanvas);
+let k = 1, G = null, focus = false; // focus: only the tempo
+function plan() {
+  const W = page.clientWidth, H = page.clientHeight;
+  if (focus) { // the figure takes all the room between the name and the beats, upright or on its side
+    k = clamp(Math.min(W / 390, H / 460), .5, 2.4);
+    const w = W / k, h = H / k, cx = w / 2, half = Math.min(w / 2 - 22, 420), e = Math.max(0, h - 460);
+    const name = 52 + .2 * e, foot = h - 62 - .15 * e, dots = foot - 74 - .12 * e, base = dots - 34, cap = base - name - 24, cy = base - cap / 2, ry = Math.min(cap * .75, 320);
+    G = { W, H, w, h, cx, half, name, cap, base, foot, dots, cy, ry, rx: Math.min(w / 2 - 12, 460), pivot: cy + 1.6 * ry, signs: 40, x0: cx - half, x1: cx + half, R: 41, r: 29, side: Math.min(half - 32, 150) };
+    return;
+  }
+  k = clamp(Math.min(W / 390, H / 640), .8, 1.6);
+  const w = W / k, h = H / k, cx = w / 2, half = Math.min(w / 2 - 22, 290), e = Math.min(Math.max(0, h - 640), 300), slack = Math.max(0, h - 940) / 2;
+  const name = 60 + .12 * e + slack, cap = 118 + .2 * e, base = name + 22 + cap + .1 * e, sp = 10 + .008 * e, top = base + 56 + .1 * e;
+  const rule = top + 4 * sp + 48 + .1 * e, foot = rule + 70 + .12 * e, sub = foot + 82 + .1 * e, last = sub + 71 + .06 * e;
+  G = { cy: base - cap * .55, ry: cap * .82, rx: Math.min(w / 2 - 12, 330), pivot: base + cap * .75, signs: name - 12, W, H, w, h, cx, half, name, cap, base, sp, top, rule, foot, sub, last, x0: cx - half, x1: cx + half, R: 41, r: 29, side: Math.min(half - 32, 150) };
+}
+function size() {
+  plan();
+  const dpr = Math.min(devicePixelRatio || 1, 2.5);
+  cvs.forEach(c => { c.width = Math.round(G.W * dpr); c.height = Math.round(G.H * dpr); });
+  cvs.forEach(c => c.getContext('2d').setTransform(dpr * k, 0, 0, dpr * k, 0, 0));
+  sheetKey = ''; sheet(); ink(); put();
+}
+const wipe = i => { const x = cvs[i].getContext('2d'); x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cvs[i].width, cvs[i].height); x.restore(); };
+let blank = null, sheetKey = '';
+function sheet() { // paper once for each window size, then the fan for each tempo
+  const c = pens[0], x = cvs[0].getContext('2d');
+  const key = G.W + 'x' + G.H + dark;
+  if (sheetKey !== key) {
+    sheetKey = key; paper(c, G.w, G.h, 7);
+    blank = document.createElement('canvas'); blank.width = cvs[0].width; blank.height = cvs[0].height; blank.getContext('2d').drawImage(cvs[0], 0, 0);
+  } else { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(blank, 0, 0); x.restore(); }
+  const rays = pen => fan(pen, S, G.cx, G.cy, G.rx, G.ry, G.pivot);
+  rays(c);
+  wipe(1); rays(pens[1]); // the same rays in carmine, unseen until a beat lights them
+  const q = cvs[1].getContext('2d'); q.save(); q.globalCompositeOperation = 'source-in'; q.fillStyle = CARMINE; q.fillRect(0, 0, G.w, G.h); q.restore();
+}
+const ms = () => 60000 / S.bpm;
+const dot = i => ({ x: G.cx + (i - (S.acc.length - 1) / 2) * Math.min(46, 2 * G.half / S.acc.length), y: G.dots, ns: S.acc[i] === 2 ? 13 : 9 }); // a beat in the focus view
+function ink() {
+  wipe(2);
+  const c = pens[2], d = { bpm: S.bpm, name: nameOf(S.bpm), beats: S.acc.length, unit: 4, acc: S.acc, sub: S.sub };
+  heading(c, d, G.cx, G.name, 38, 2 * G.half);
+  sign(c, dark ? 'sun' : 'moon', G.x0 + 14, G.signs); sign(c, focus ? 'close' : 'open', G.x1 - 14, G.signs);
+  medal(c, G.cx - G.side, G.foot, G.r, false, S.bpm > LO ? S.bpm - 1 : null);
+  medal(c, G.cx, G.foot, G.R, false, 1, playIcon(on));
+  medal(c, G.cx + G.side, G.foot, G.r, true, S.bpm < HI ? S.bpm + 1 : null);
+  if (focus) {
+    const cap = Math.min(G.cap, 2 * G.half / (widthOf(say(S.bpm)) + .09));
+    figure(c, d, G.cx - cap * .045, G.base - (G.cap - cap) / 2, cap, 2 * G.half, { bare: true });
+    S.acc.forEach((v, i) => { const q = dot(i); raised(c, col => { c.fillStyle = col || INK; (v ? head : hollowHead)(c, q.x, q.y, q.ns); }, .5); });
+    mark(c, dot(0).x - 24, G.dots, 5);
+    return;
+  }
+  figure(c, d, G.cx - 4, G.base, G.cap, 2 * G.half - 4);
+  music(c, d, G);
+  ruler(c, S.bpm, G.x0 + 6, G.x1 - 6, G.rule);
+  const step = Math.min((2 * G.half + 12) / 6, 84);
+  VALUES.forEach((v, n) => values(c, v, G.cx + (n - 2.5) * step, G.sub, step, S.sub === v));
+  plaque(c, 'Tap tempo', G.cx - 158, G.last - 22, 140, 44);
+  [['quarter', Math.round(ms()) + ' ms'], ['bar', (ms() * S.acc.length / 1000).toFixed(2) + ' s']].forEach(([a, b], i) => {
+    c.textBaseline = 'alphabetic'; c.font = 'italic 700 15px serif'; c.textAlign = 'left'; c.fillStyle = by('#3A3D4C', '#A9A594'); c.fillText(a, G.cx + 14, G.last - 4 + i * 22);
+    c.font = '700 14px noto-serif'; c.textAlign = 'right'; c.fillStyle = INK; c.fillText(b, G.cx + 156, G.last - 4 + i * 22);
+  });
+}
+// The touch areas stand on the drawing.
+const spot = (el, x, y, w, h) => { el.style.cssText = `left:${x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px`; };
+function put() {
+  spot($('theme'), G.x0 - 8, G.signs - 22, 44, 44); spot($('focus'), G.x1 - 36, G.signs - 22, 44, 44);
+  spot($('name'), G.cx - 130, G.name - 38, 260, 52);
+  spot($('tapbig'), G.x0, G.name + 16, 2 * G.half, G.base - G.name - 6);
+  for (const [id, x, q] of [['slow', G.cx - G.side, G.r], ['play', G.cx, G.R], ['fast', G.cx + G.side, G.r]]) { spot($(id), x - q, G.foot - q, 2 * q, 2 * q); $(id).style.borderRadius = '50%'; }
+  if (focus) { const a = dot(0).x - 44, b = Math.max(dot(S.acc.length - 1).x + 22, G.cx + 44); spot($('sig'), a, G.dots - 22, b - a, 44); return; }
+  const n = S.acc.length, step = Math.min((2 * G.half + 12) / 6, 84), cell = cellOf(G, n), x9 = G.x0 + 7.6 * G.sp;
+  spot($('sig'), G.x0, G.top - 18, 7.4 * G.sp, 4 * G.sp + 34);
+  [...$('notes').children].forEach(b => spot(b, x9 + cell * +b.dataset.i, G.top - 24, cell * spanOf(+b.dataset.i, n, S.sub), 4 * G.sp + 44));
+  const r = $('bpm').style, x0 = (G.x0 + 6) * k - 14, x1 = (G.x1 - 6) * k + 14;
+  r.cssText = `left:${x0}px;top:${G.rule * k - 26}px;width:${x1 - x0}px;height:44px`;
+  WORDS.forEach((_, i) => spot($('s' + i), G.cx + (i - 3) * step + 1, G.sub - 35, step - 2, 76));
+  spot($('tap'), G.cx - 158, G.last - 22, 140, 44); $('tap').style.borderRadius = '999px';
+}
+
+// ---- Sound: a wooden tick, and the little bell of the old metronomes on the accents ----
+let ac, press, out, noise, on = false, run = 0, timer, next = 0, beat = 0, part = 0, live = 1, beats = [], lock;
+function tone(t, f, type, vol, len) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
+}
+function knock(t, f, vol, len) {
+  const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2.5;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + len + .02);
+}
+function hit(t, v) {
+  if (v === .5) { tone(t, 1480, 'sine', .42, .045); knock(t, 2900, 1, .028); return; } // the notes inside a beat: higher and lighter, still clear on a phone
+  tone(t, 920, 'sine', .55, .06); knock(t, 2100, 1.1, .035);
+  if (v === 2) { tone(t, 2093, 'sine', .42, .55); tone(t, 5776, 'sine', .14, .25); }
+}
+function book() {
+  const ahead = document.hidden ? 1.6 : .12;
+  if (next < ac.currentTime - .05) next = ac.currentTime + .03;
+  while (next < ac.currentTime + ahead) {
+    const one = 60 / S.bpm, n = S.acc.length;
+    if (part === 0) { live = S.sub; beat %= n; } // a new note value or bar comes in on a beat, never inside one
+    const v = S.acc[beat] ?? 1, span = spanOf(beat, n, live), len = live > 0 ? one / live : one * span;
+    if (span) { beats.push({ t: next, dur: len, one, beat, part, live }); if (v) hit(next, part ? .5 : v); }
+    if (live < 1) { next += one; beat++; } else { next += len; if (++part >= live) { part = 0; beat++; } }
+  }
+}
+let busy = false;
+async function start() {
+  if (busy) return; busy = true;
+  try {
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      press = ac.createDynamicsCompressor(); press.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate * .1, ac.sampleRate); const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    }
+    await ac.resume();
+  } catch { $('msg').textContent = 'Sound is blocked here. Open the app in your browser.'; busy = false; return; }
+  busy = false; $('msg').textContent = '';
+  out = ac.createGain(); out.gain.value = .9; out.connect(press); // a gain of its own for each run, so that a stop also silences what is booked
+  on = true; beat = part = 0; beats = []; next = ac.currentTime + .08; clearInterval(timer); book(); timer = setInterval(book, 25); label(); ink(); const id = ++run; requestAnimationFrame(() => frame(id));
+  awake();
+}
+function stop() { on = false; clearInterval(timer); beats = []; out?.disconnect(); ac?.suspend(); awake(); label(); ink(); wipe(3); cvs[1].style.opacity = 0; }
+// The screen stays lit while it plays, and all the time in the focus view.
+const lit = () => (on || focus) && !document.hidden;
+async function awake() {
+  if (lit() && (!lock || lock.released)) try { const got = await navigator.wakeLock?.request('screen'); lock?.release(); lock = got; } catch {}
+  if (!lit()) { lock?.release(); lock = null; }
+}
+const toggle = () => on ? stop() : start();
+const label = () => $('play').setAttribute('aria-label', on ? 'Stop' : 'Start');
+
+// ---- Movement: the rays behind the figure pulse, and the note that sounds turns carmine ----
+function frame(id) {
+  if (!on || id !== run) return;
+  const now = ac.currentTime - (ac.outputLatency || 0);
+  while (beats.length > 1 && beats[1].t <= now) beats.shift();
+  const b = beats[0];
+  if (b && b.t <= now) {
+    const p = clamp((now - b.t) / b.dur), i = b.beat, v = S.acc[i], fits = i < S.acc.length && b.live === S.sub;
+    wipe(3); cvs[1].style.opacity = still.matches || !v || b.part ? 0 : (1 - clamp((now - b.t) / b.one)) ** 2 * (v === 2 ? .9 : .5) * (focus && S.bpm > 180 ? .3 : 1); // over 3 flashes a second a full screen has to stay calm
+    if (v && fits && !(focus && b.part)) {
+      const c = pens[3], q = focus ? dot(i) : spotOf(G, S.acc.length, S.sub, i, b.part), z = Math.max(q.ns, 7);
+      c.save(); c.globalAlpha = p < .6 ? 1 : 1 - (p - .6) / .4;
+      const g = c.createRadialGradient(q.x, q.y, 1, q.x, q.y, z * 2.5); g.addColorStop(0, 'rgba(194,44,62,.5)'); g.addColorStop(1, 'rgba(194,44,62,0)');
+      c.fillStyle = g; c.fillRect(q.x - 3 * z, q.y - 3 * z, 6 * z, 6 * z);
+      c.fillStyle = by('#C22C3E', '#FF5D70'); const span = spanOf(i, S.acc.length, S.sub); if (focus) head(c, q.x, q.y, q.ns * 1.16); else if (span > 1) longNote(c, q, span, q.ns * 1.08, onLine(i)); else { head(c, q.x, q.y, q.ns * 1.16); stem(c, q); }
+      c.restore();
+    }
+  }
+  requestAnimationFrame(() => frame(id));
+}
+
+// ---- Controls ----
+let due = false;
+function show(all) {
+  $('bpm').value = S.bpm; $('bpm').setAttribute('aria-valuetext', S.bpm + ' beats per minute, ' + nameOf(S.bpm));
+  $('name').setAttribute('aria-label', 'Tempo marking, ' + nameOf(S.bpm)); $('sig').setAttribute('aria-label', 'Beats in the bar, ' + S.acc.length);
+  WORDS.forEach((_, i) => $('s' + i).setAttribute('aria-pressed', S.sub === VALUES[i]));
+  $('slow').disabled = S.bpm <= LO; $('fast').disabled = S.bpm >= HI;
+  if (all) $('notes').innerHTML = S.acc.map((v, i) => !spanOf(i, S.acc.length, S.sub) ? '' : `<button data-i="${i}" aria-label="Beat ${i + 1}, ${['silent', 'normal', 'accented'][v]}"></button>`).join('');
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+  writeLink();
+  if (all) put();
+  if (!due) { due = true; requestAnimationFrame(() => { due = false; sheet(); ink(); }); }
+}
+const tempo = v => { v = clamp(Math.round(v), LO, HI); if (v !== S.bpm) { S.bpm = v; show(); } };
+function hold(b, fn) {
+  let t; const off = () => { clearTimeout(t); clearInterval(t); };
+  b.addEventListener('pointerdown', () => { fn(); off(); t = setTimeout(() => { t = setInterval(fn, 80); }, 400); });
+  for (const e of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(e, off);
+  b.addEventListener('click', e => { if (!e.detail) fn(); }); b.addEventListener('contextmenu', e => e.preventDefault());
+}
+hold($('slow'), () => tempo(S.bpm - 1)); hold($('fast'), () => tempo(S.bpm + 1));
+$('bpm').addEventListener('input', e => tempo(+e.target.value));
+// The drawer. In the focus view it holds the note values too, since their keys are not on the page there.
+const picker = $('picker'), pressed = v => `aria-pressed="${v}"${v ? ' autofocus' : ''}`;
+const pick = html => { picker.firstElementChild.innerHTML = html + '<button class="shut" aria-label="Close"><svg viewBox="0 0 18 18"><path d="M3 3L15 15M15 3L3 15"/></svg></button>'; picker.showModal(); };
+const cutSvg = n => `<svg viewBox="0 -1 ${DIGITS[n][0]} 102" aria-hidden="true"><path fill-rule="evenodd" d="${DIGITS[n][1]}"/></svg>`;
+$('name').addEventListener('click', () => pick('<h2>Tempo</h2><div class="names">' + NAMES.map(([v, n], i) => {
+  const lo = i ? v : LO, hi = i < NAMES.length - 1 ? NAMES[i + 1][0] - 1 : HI, long = along(LO + hi - lo);
+  return `<button data-bpm="${v}" ${pressed(n === nameOf(S.bpm))} style="--at:${along(lo) / (1 - long) * 100}%;--long:${long * 100}%">${n}<small>${lo}–${hi}</small></button>`;
+}).join('') + '</div>'));
+$('sig').addEventListener('click', () => {
+  pick('<h2>Beats in the bar</h2><div class="beats">' + [1, 2, 3, 4, 5, 6, 7, 8].map(n => `<button data-beats="${n}" ${pressed(n === S.acc.length)} aria-label="${n}">${cutSvg(n)}${cutSvg(4)}</button>`).join('') + '</div>'
+    + (focus ? '<h2>Notes</h2><div class="values">' + VALUES.map((v, i) => `<button data-sub="${v}" aria-pressed="${v === S.sub}" aria-label="${IN_LINK[i]}"><canvas width="312" height="234"></canvas></button>`).join('') + '</div>' : ''));
+  picker.querySelectorAll('canvas').forEach((el, i) => { const c = inkCanvas(el); c.scale(3, 3); values(c, VALUES[i], 52, 36, 104, S.sub === VALUES[i]); });
+});
+picker.addEventListener('click', e => {
+  const b = e.target.closest('button'), { bpm, beats: n, sub } = b?.dataset ?? {};
+  if (!b && e.target !== picker) return; // the leaf itself; the picker as target is the dark around it
+  if (bpm && b.ariaPressed !== 'true') tempo(+bpm);
+  if (n) { S.acc = Array.from({ length: +n }, (_, i) => S.acc[i] ?? 1); show(true); }
+  if (sub) { S.sub = +sub; show(true); }
+  picker.close();
+});
+// A tap turns the accent on or off. Only a long press (or the M key) silences a beat, and a tap brings it back.
+let press4 = 0, held = false;
+const setBeat = (i, v) => { S.acc[i] = v; show(true); $('notes').querySelector(`[data-i="${i}"]`)?.focus({ preventScroll: true, focusVisible: false }); };
+const beatOf = e => { const b = e.target.closest?.('#notes button'); return b ? +b.dataset.i : -1; };
+$('notes').addEventListener('pointerdown', e => { const i = beatOf(e); held = false; clearTimeout(press4); if (i >= 0) press4 = setTimeout(() => { held = true; setBeat(i, S.acc[i] ? 0 : 1); }, 550); });
+for (const e of ['pointerup', 'pointercancel', 'pointerleave']) $('notes').addEventListener(e, () => clearTimeout(press4));
+$('notes').addEventListener('contextmenu', e => e.preventDefault());
+$('notes').addEventListener('click', e => { const i = beatOf(e); if (i < 0) return; if (held) { held = false; return; } setBeat(i, S.acc[i] === 1 ? 2 : 1); });
+$('notes').addEventListener('keydown', e => { const i = beatOf(e); if (i >= 0 && /^m$/i.test(e.key)) setBeat(i, S.acc[i] ? 0 : 1); });
+WORDS.forEach((_, n) => $('s' + n).addEventListener('click', () => { S.sub = VALUES[n]; show(true); }));
+// Back from a call or another app: wake the sound again.
+document.addEventListener('visibilitychange', async () => { awake(); if (document.hidden || !on) return; if (ac.state !== 'running') await ac.resume().catch(() => {}); });
+$('play').addEventListener('click', toggle); $('tapbig').addEventListener('click', toggle);
+$('theme').addEventListener('click', () => { dark = !dark; try { localStorage.setItem(KEY + '-dark', dark); } catch {} dress(); show(); });
+function setFocus(v) {
+  if (v === focus) return;
+  focus = v; page.classList.toggle('focus', v); $('focus').setAttribute('aria-pressed', v);
+  // An iPhone has no full screen for pages: there the view still changes, and the home screen app hides the browser.
+  if (v) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  awake(); size(); $('play').focus({ preventScroll: true, focusVisible: false }); // so that Space plays, not leaves
+}
+$('focus').setAttribute('aria-pressed', false); $('focus').addEventListener('click', () => setFocus(!focus));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFocus(false); }); // Esc, or the back gesture
+let taps = [];
+const tapped = () => { const t = performance.now(); if (taps.length && t - taps.at(-1) > 2200) taps = []; taps = [...taps, t].slice(-6); if (taps.length > 1) tempo(60000 * (taps.length - 1) / (t - taps[0])); };
+$('tap').addEventListener('pointerdown', tapped); $('tap').addEventListener('click', e => { if (!e.detail) tapped(); });
+addEventListener('keydown', e => {
+  if (e.target.closest('dialog,input')) return;
+  if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); toggle(); }
+  const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); tempo(S.bpm + by * (e.shiftKey ? 10 : 1)); }
+  if (e.key === 't' || e.key === 'T') tapped();
+});
+const boot = () => {
+  fromLink(location.search + '-' + location.hash);
+  plan(); show(true); size();
+  const fit = new ResizeObserver(() => { if (page.clientWidth !== G.W || page.clientHeight !== G.H) size(); }); fit.observe(page);
+};
+const ready = Promise.race([Promise.all(['italic 700 20px "Noto Serif Display"', '700 14px "Noto Serif"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+ready.then(boot);
+}
+</script>
+</body>
+</html>

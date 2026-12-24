@@ -1,0 +1,58 @@
+# Andante
+
+A metronome drawn as the first line of an engraved 19th century piano score. It runs in the browser, on a phone or a computer.
+
+**[Open the metronome](https://nkarasiak.github.io/andante/)**
+
+<img src="screenshot.png" width="320" alt="The metronome set to 120, Allegro, in 3/4 with triplets">
+
+## Use
+
+| To change | Do this |
+|---|---|
+| Tempo, 30 to 240 | Tap − or + (hold to go faster), slide the ruler, or tap **Tap tempo** in time |
+| Tempo name | Tap the Italian name |
+| Beats in the bar, 1 to 8 | Tap the time signature |
+| Accent | Tap a note. Accented beats ring a small bell |
+| Silence a beat | Press and hold a note. Tap it to bring it back |
+| Note values | Whole, half, quarter, eighths, triplets or sixteenths |
+| Dark mode | Tap the moon or the sun. Until then it follows the system |
+| Only the tempo | Tap the sign in the upper right corner: full screen, a large figure, and the screen stays on. Tap the row of beats there to change the bar and the note values. Tap the sign again, or press Esc, to leave |
+
+The screen also stays on while the metronome plays.
+
+On a keyboard: Space starts and stops, the arrow keys change the tempo (with Shift, by 10), T taps the tempo, M silences the selected beat.
+
+## On a phone
+
+Open the link and choose **Add to Home screen** in the browser menu (on an iPhone, in the share menu). It then opens as an app, without the browser around it.
+
+## Settings in the link
+
+The address always holds the current settings, so you can bookmark or share them:
+
+```
+https://nkarasiak.github.io/andante/#bpm-120-beats-3-notes-triplets-accents-1-3-silent-2
+```
+
+| Key | Values | If left out |
+|---|---|---|
+| `bpm` | 30 to 240 | 76 |
+| `beats` | 1 to 8 | 4 |
+| `notes` | `whole`, `half`, `quarter`, `eighths`, `triplets`, `sixteenths` | `quarter` |
+| `accents` | beat numbers, or `none` | 1 |
+| `silent` | beat numbers | none |
+
+A query string works too: `?bpm=120&beats=3&notes=triplets&accents=1,3`.
+
+## How it works
+
+One HTML file, with no dependencies and no build step. The manifest and the icon are only there to install it on a phone. Open `index.html` to run it.
+
+- The score is drawn in code on a canvas: paper, figures, clef and notes.
+- Every tick is booked ahead on the Web Audio clock, and the picture follows that same clock.
+- Settings are kept in the link and in the browser's local storage. Nothing is sent anywhere.
+
+## Credits
+
+Designed and coded with [Claude](https://claude.ai). Lettering in Noto Serif and Noto Serif Display, under the [SIL Open Font License](fonts/OFL.txt). The code is under the [MIT License](LICENSE).

@@ -1,0 +1,9 @@
+{
+  "name": "Andante, a metronome",
+  "short_name": "Andante",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#14151c",
+  "theme_color": "#14151c",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
