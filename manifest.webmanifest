@@ -1,6 +1,7 @@
 {
   "name": "Andante, a metronome",
   "short_name": "Andante",
+  "description": "A free online metronome that looks like the real thing: watch the arm swing, drag the weight to set the tempo, or go full screen. Works on phones and computers.",
   "start_url": "./",
   "display": "fullscreen",
   "background_color": "#14151c",

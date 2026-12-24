@@ -1,14 +1,20 @@
 # Andante
 
-A metronome drawn as the first line of an engraved 19th century piano score. It runs in the browser, on a phone or a computer.
+A metronome that looks like the real thing, drawn in the manner of a 19th century engraving. The arm swings from side to side, and you drag its weight to set the tempo. It runs in the browser, on a phone or a computer.
 
 **[Open the metronome](https://nkarasiak.github.io/andante/)**
 
-<img src="screenshot.png" width="320" alt="The metronome set to 120, Allegro, in 3/4 with triplets">
+<p>
+<img src="screenshots/metronome.webp" width="270" alt="The metronome at 76, Andante, its arm swung to the right">
+<img src="screenshots/focus.webp" width="270" alt="The focus mode at night: only the metronome, at 120, Allegro">
+<img src="screenshots/score.webp" width="270" alt="The score at 120, Allegro, in 3/4 with triplets">
+</p>
+
+*The metronome, the focus mode in dark, and the score.*
 
 ## Use
 
-It opens on a metronome whose arm swings from side to side and reaches a side on each beat. The score is one tap away.
+It opens on the metronome: the arm reaches a side on each beat. Tap the metronome or the play button to start. The score, where you set accents and silent beats, is one tap away.
 
 | To change | Do this |
 |---|---|
@@ -52,7 +58,7 @@ A query string works too: `?bpm=120&beats=3&notes=triplets&accents=1,3`.
 
 One HTML file, with no dependencies and no build step. The manifest and the icon are only there to install it on a phone. Open `index.html` to run it.
 
-- The score is drawn in code on a canvas: paper, figures, clef and notes.
+- The metronome and the score are drawn in code on a canvas: paper, case, figures, clef and notes.
 - Every tick is booked ahead on the Web Audio clock, and the picture follows that same clock.
 - Settings are kept in the link and in the browser's local storage. Nothing is sent anywhere.
 
